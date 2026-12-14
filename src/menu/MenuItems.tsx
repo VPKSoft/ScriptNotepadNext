@@ -1,5 +1,16 @@
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
-import { faCircleQuestion, faDoorOpen, faFile, faGear, faInfo } from "@fortawesome/free-solid-svg-icons";
+import {
+    faCircleQuestion,
+    faDoorOpen,
+    faFile,
+    faGear,
+    faInfo,
+    faLayerGroup,
+    faPen,
+    faPlus,
+    faRotateLeft,
+    faXmark,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as React from "react";
 import type { LocalizeFunction } from "../localization/Localization";
@@ -12,6 +23,24 @@ export const appMenuItems = (localize?: LocalizeFunction): MenuItems => [
         icon: <FontAwesomeIcon icon={faFile as IconProp} />,
         children: [
             {
+                key: "newTabMenu",
+                label: localize?.("newTab") ?? "New tab",
+                icon: <FontAwesomeIcon icon={faPlus as IconProp} />,
+            },
+            {
+                key: "closeTabMenu",
+                label: localize?.("closeTab") ?? "Close tab",
+                icon: <FontAwesomeIcon icon={faXmark as IconProp} />,
+            },
+            {
+                key: "reopenTabMenu",
+                label: localize?.("reopenTab") ?? "Reopen closed tab",
+                icon: <FontAwesomeIcon icon={faRotateLeft as IconProp} />,
+            },
+            {
+                type: "divider",
+            },
+            {
                 key: "preferencesMenu",
                 label: localize?.("preferences") ?? "Preferences",
                 icon: <FontAwesomeIcon icon={faGear as IconProp} />,
@@ -23,6 +52,23 @@ export const appMenuItems = (localize?: LocalizeFunction): MenuItems => [
                 key: "exitMenu",
                 label: localize?.("exitMenu") ?? "Exit",
                 icon: <FontAwesomeIcon icon={faDoorOpen as IconProp} />,
+            },
+        ],
+    },
+    {
+        key: "sessionMenu",
+        label: localize?.("session") ?? "Session",
+        icon: <FontAwesomeIcon icon={faLayerGroup as IconProp} />,
+        children: [
+            {
+                key: "newSessionMenu",
+                label: localize?.("newSession") ?? "New session",
+                icon: <FontAwesomeIcon icon={faPlus as IconProp} />,
+            },
+            {
+                key: "renameSessionMenu",
+                label: localize?.("renameSession") ?? "Rename session",
+                icon: <FontAwesomeIcon icon={faPen as IconProp} />,
             },
         ],
     },
@@ -40,4 +86,16 @@ export const appMenuItems = (localize?: LocalizeFunction): MenuItems => [
     },
 ];
 
-export type MenuKeys = "fileMenu" | "helpMenu" | "aboutMenu" | "exitMenu" | "preferencesMenu" | "menuDrawer";
+export type MenuKeys =
+    | "newTabMenu"
+    | "closeTabMenu"
+    | "reopenTabMenu"
+    | "sessionMenu"
+    | "newSessionMenu"
+    | "renameSessionMenu"
+    | "fileMenu"
+    | "helpMenu"
+    | "aboutMenu"
+    | "exitMenu"
+    | "preferencesMenu"
+    | "menuDrawer";

@@ -1,16 +1,19 @@
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type } from "@tauri-apps/plugin-os";
-import { exit } from "@tauri-apps/plugin-process";
-import { Drawer } from "antd";
+import { Drawer, Modal } from "antd";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import "./App.css";
 import { StyledTitle } from "./components/app/WindowTitle";
+import { type EditorHandle, EditorPage } from "./components/editor/EditorPage";
 import { FeasibilityPage } from "./components/feasibility/FeasibilityPage";
 import { AboutPopup } from "./components/popups/AboutPopup";
 import { PreferencesPopup } from "./components/popups/PreferencesPopup";
 import type { CommonProps } from "./components/Types";
 import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
+import { useSaveAndClose } from "./hooks/UseSaveAndClose";
 import { useWindowStateSaver } from "./hooks/UseWindowStateListener";
 import { useTranslate } from "./localization/Localization";
 import { AppMenu } from "./menu/AppMenu";
@@ -33,6 +36,14 @@ const App = ({ className }: AppProps) => {
     const [aboutPopupVisible, setAboutPopupVisible] = React.useState(false);
     const [preferencesVisible, setPreferencesVisible] = React.useState(false);
     const [notificationContext, notification] = useNotify();
+    const [modal, modalContext] = Modal.useModal();
+    const editor = React.useRef<EditorHandle>(null);
+
+    // The feasibility test of phase 0 replaces the editor when scripts/run-feasibility.mjs starts the application.
+    const [testing, setTesting] = React.useState<boolean>();
+    React.useEffect(() => {
+        void invoke<boolean>("bench_autorun").then(setTesting);
+    }, []);
 
     // Report settings load/save failures to the user.
     const onSettingsError = React.useCallback(
@@ -74,12 +85,55 @@ const App = ({ className }: AppProps) => {
         }
     }, [setLocale, setTheme, settings]);
 
-    // The title bar closes the window with destroy(), which skips the close-requested event the window-state
-    // plugin uses to record the final state (e.g. maximized), and on exit the destroyed window is gone. Save it first.
-    const onClose = React.useCallback(async () => {
+    // Every way of closing the window comes here before it is closed. The window is destroyed after this, which skips
+    // the event the window-state plugin uses to record the final state (e.g. maximized), so save it as well.
+    const saveAll = React.useCallback(async () => {
         await saveWindowState();
-        return false;
+        await editor.current?.saveAndStop();
     }, [saveWindowState]);
+
+    const confirmClose = React.useCallback(
+        async (error: unknown): Promise<boolean> =>
+            await modal.confirm({
+                title: translate("closeSaveFailed"),
+                content: translate("closeSaveFailedInfo", undefined, { error: String(error) }, false),
+                okText: translate("closeAnyway"),
+                okButtonProps: { danger: true },
+                cancelText: translate("cancel"),
+            }),
+        [modal, translate]
+    );
+    useSaveAndClose(saveAll, confirmClose);
+
+    const saveBeforeUpdate = React.useCallback(async () => {
+        await editor.current?.save();
+    }, []);
+
+    // Only asks the window to close: it is closed when everything has been saved.
+    const onClose = React.useCallback(() => false, []);
+
+    React.useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            const key = event.key.toLowerCase();
+            const control = (event.ctrlKey || event.metaKey) && !event.altKey;
+            // Reloading the page would skip the latest changes.
+            const reload = key === "f5" || (control && key === "r");
+            const actions: Record<string, (() => void) | undefined> = {
+                n: () => editor.current?.newTab(),
+                w: () => editor.current?.closeTab(),
+                T: () => editor.current?.reopenTab(),
+            };
+            const action = control ? actions[event.shiftKey ? key.toUpperCase() : key] : undefined;
+            if (action !== undefined || (reload && import.meta.env.PROD)) {
+                event.preventDefault();
+                event.stopPropagation();
+                action?.();
+            }
+        };
+        // In the capture phase, so that the editor doesn't handle the key first.
+        window.addEventListener("keydown", onKeyDown, true);
+        return () => window.removeEventListener("keydown", onKeyDown, true);
+    }, []);
 
     const aboutPopupClose = React.useCallback(() => {
         setAboutPopupVisible(false);
@@ -93,7 +147,27 @@ const App = ({ className }: AppProps) => {
         const keyValue = key as MenuKeys;
         switch (keyValue) {
             case "exitMenu": {
-                void exit(0);
+                void getCurrentWindow().close();
+                break;
+            }
+            case "newTabMenu": {
+                editor.current?.newTab();
+                break;
+            }
+            case "closeTabMenu": {
+                editor.current?.closeTab();
+                break;
+            }
+            case "reopenTabMenu": {
+                editor.current?.reopenTab();
+                break;
+            }
+            case "newSessionMenu": {
+                editor.current?.newSession();
+                break;
+            }
+            case "renameSessionMenu": {
+                editor.current?.renameSession();
                 break;
             }
             case "aboutMenu": {
@@ -156,9 +230,11 @@ const App = ({ className }: AppProps) => {
     return (
         <>
             {notificationContext}
+            {modalContext}
             {!mobile && (
                 <StyledTitle //
                     title={appTitle}
+                    closeViaEventAccept
                     onClose={onClose}
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}
                     maximizeTitle={translate("maximize")}
@@ -175,12 +251,20 @@ const App = ({ className }: AppProps) => {
             <div //
                 className={classNames(App.name, className)}
             >
-                <FeasibilityPage darkMode={previewDarkMode ?? settings.dark_mode ?? false} />
+                {testing === true && <FeasibilityPage darkMode={previewDarkMode ?? settings.dark_mode ?? false} />}
+                {testing === false && (
+                    <EditorPage //
+                        ref={editor}
+                        darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                        notify={notification}
+                    />
+                )}
             </div>
             <AboutPopup //
                 visible={aboutPopupVisible}
                 onClose={aboutPopupClose}
                 textColor="white"
+                beforeInstall={saveBeforeUpdate}
             />
             {updateSettings && (
                 <PreferencesPopup //

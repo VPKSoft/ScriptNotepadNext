@@ -23,5 +23,16 @@
     "language": "Kieli",
     "cancel": "Peruuta",
     "darkMode": "Tumma tila",
-    "menu": "Valikko"
+    "menu": "Valikko",
+    "newTab": "Uusi välilehti",
+    "closeTab": "Sulje välilehti",
+    "reopenTab": "Avaa suljettu välilehti uudelleen",
+    "newTabTitle": "Uusi {{number}}",
+    "recoveredTab": "Palautettu",
+    "session": "Istunto",
+    "newSession": "Uusi istunto",
+    "renameSession": "Nimeä istunto uudelleen",
+    "sessionName": "Istunnon nimi",
+    "defaultSession": "Oletus",
+    "closeAnyway": "Sulje silti"
 }

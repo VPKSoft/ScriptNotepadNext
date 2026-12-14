@@ -11,11 +11,23 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm run lint` / `npm run lint-fix`: Biome lint, format and import sorting.
 - `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles.
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
-- `cargo test`: the only tests are Rust unit tests; there is no frontend test runner. Single test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
+- `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
+- `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
+- Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
 
 ## Architecture
+
+### Tabs and their contents
+
+The user never has to save: everything typed is on disk within about four seconds and is back after a crash.
+
+- `crates/storage` (no Tauri dependency) keeps one UTF-8 file per tab and one JSON manifest per session. Every write is atomic. Contents that are missing from the manifest come back as recovered tabs, with an empty title.
+- `src-tauri/src/session.rs` has the commands. The data is in the local app data folder; `SCRIPTNOTEPAD_DATA_DIR` selects another one and also allows a second instance.
+- `src/editor/Workspace.ts` connects the tabs to one Monaco editor. Monaco owns the text, React only gets the list of tabs. A tab is loaded when it is first activated. Operations on tabs and sessions go through `enqueue`, so they run one at a time.
+- `src/editor/AutoSaver.ts` decides when to save. Saves carry an epoch (one per page load) and a revision, so that a late save can't replace a newer one.
+- A tab that can't be loaded has no model and is never saved, because an empty text would replace the real contents.
 
 ### Settings
 
@@ -39,7 +51,7 @@ Load failures don't reject: the backend returns defaults with `error` / `error_m
 
 The native title bar is disabled (`decorations: false`); `WindowTitle.tsx` draws it on desktop.
 
-- Its close button calls `destroy()`, which skips the close-requested event, so `App.tsx` saves the window state in `onClose` first.
+- Every way to close the window goes through `src-tauri/src/closing.rs`: the window stays open, `useSaveAndClose` saves, and then asks the backend to destroy it. Don't call `destroy()` or `exit()` from the frontend, because the latest changes would be lost.
 - Never listen to `WINDOW_CLOSE_REQUESTED` in JavaScript: it makes Tauri block native closing (Alt+F4, taskbar).
 - The window-state plugin's automatic restore is off (`skip_initial_state`); the frontend restores once at startup if `save_window_state` is set.
 

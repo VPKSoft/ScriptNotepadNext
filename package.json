@@ -12,6 +12,7 @@
         "release": "tauri build",
         "lint": "biome lint && biome format && biome check",
         "lint-fix": "biome lint --write && biome format --write && biome check --write",
+        "test": "node --test \"tests/*.test.ts\" && cargo test",
         "stop-dev": "node scripts/stop-dev.mjs"
     },
     "dependencies": {

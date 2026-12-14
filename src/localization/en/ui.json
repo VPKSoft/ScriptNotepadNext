@@ -23,5 +23,16 @@
     "language": "Language",
     "cancel": "Cancel",
     "darkMode": "Dark mode",
-    "menu": "Menu"
+    "menu": "Menu",
+    "newTab": "New tab",
+    "closeTab": "Close tab",
+    "reopenTab": "Reopen closed tab",
+    "newTabTitle": "New {{number}}",
+    "recoveredTab": "Recovered",
+    "session": "Session",
+    "newSession": "New session",
+    "renameSession": "Rename session",
+    "sessionName": "Session name",
+    "defaultSession": "Default",
+    "closeAnyway": "Close anyway"
 }

@@ -1,8 +1,12 @@
 use config::{get_app_config, get_config_path, set_app_config, AppConfig};
 
+use tauri::Manager;
+
+mod closing;
 mod config;
 pub mod feasibility;
 pub mod relaunch;
+mod session;
 
 #[tokio::main]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -11,6 +15,8 @@ pub async fn run() {
     {
         tauri::Builder::default()
             .manage(feasibility::BenchBuffer::default())
+            .manage(session::Sessions::default())
+            .manage(closing::Closing::default())
             .plugin(tauri_plugin_os::init())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_shell::init())
@@ -23,6 +29,20 @@ pub async fn run() {
                 feasibility::bench_send_raw,
                 feasibility::bench_write_atomic,
                 feasibility::bench_report,
+                closing::close_acknowledge,
+                closing::close_finish,
+                session::session_open,
+                session::session_list,
+                session::session_create,
+                session::session_rename,
+                session::session_switch,
+                session::tab_add,
+                session::tab_close,
+                session::tab_reopen,
+                session::tab_activate,
+                session::tab_set_view_state,
+                session::buffer_load,
+                session::buffer_save,
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,
@@ -33,8 +53,24 @@ pub async fn run() {
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
-        tauri::Builder::default()
+        let mut builder = tauri::Builder::default();
+        // Must be the first plugin. The variables are for tests, which run beside a normal instance.
+        if [session::DATA_DIR_VARIABLE, "FEASIBILITY_REPORT"]
+            .iter()
+            .all(|name| std::env::var_os(name).is_none())
+        {
+            builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            }));
+        }
+        builder
+            .on_window_event(closing::on_window_event)
             .manage(feasibility::BenchBuffer::default())
+            .manage(session::Sessions::default())
+            .manage(closing::Closing::default())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_shell::init())
             .plugin(tauri_plugin_updater::Builder::default().build())
@@ -54,6 +90,20 @@ pub async fn run() {
                 feasibility::bench_send_raw,
                 feasibility::bench_write_atomic,
                 feasibility::bench_report,
+                closing::close_acknowledge,
+                closing::close_finish,
+                session::session_open,
+                session::session_list,
+                session::session_create,
+                session::session_rename,
+                session::session_switch,
+                session::tab_add,
+                session::tab_close,
+                session::tab_reopen,
+                session::tab_activate,
+                session::tab_set_view_state,
+                session::buffer_load,
+                session::buffer_save,
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,

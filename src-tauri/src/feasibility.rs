@@ -100,7 +100,8 @@ mod tests {
 
     #[test]
     fn atomic_write_replaces_the_file_and_leaves_no_temporary_file() {
-        let path = std::env::temp_dir().join(format!("scriptnotepad-test-{}.txt", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("scriptnotepad-test-{}.txt", std::process::id()));
         fs::write(&path, "old").unwrap();
         write_atomic(&path, "uusi ä😀".as_bytes()).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "uusi ä😀");

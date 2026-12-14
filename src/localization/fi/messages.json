@@ -1,3 +1,6 @@
 {
-    "updateCheckFailed": "Päivitysten tarkistus epäonnistui: {{error}}."
+    "updateCheckFailed": "Päivitysten tarkistus epäonnistui: {{error}}.",
+    "sessionRecovered": "Välilehtien luettelo oli puutteellinen ja se on korjattu. Palautettuja välilehtiä: {{count}}.",
+    "closeSaveFailed": "Viimeisimpiä muutoksia ei voitu tallentaa",
+    "closeSaveFailedInfo": "Jos suljet ikkunan nyt, ne menetetään. Syy: {{error}}"
 }

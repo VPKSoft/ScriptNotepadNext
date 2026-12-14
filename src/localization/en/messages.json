@@ -1,3 +1,6 @@
 {
-    "updateCheckFailed": "Update check failed with message '{{error}}'."
+    "updateCheckFailed": "Update check failed with message '{{error}}'.",
+    "sessionRecovered": "The list of tabs was incomplete and has been repaired. Recovered tabs: {{count}}.",
+    "closeSaveFailed": "The latest changes could not be saved",
+    "closeSaveFailedInfo": "If you close the window now, they are lost. Reason: {{error}}"
 }
