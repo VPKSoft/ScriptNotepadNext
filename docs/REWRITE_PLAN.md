@@ -1,0 +1,365 @@
+# ScriptNotepad rewrite plan
+
+Status, 2026-12-14: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phase 1 is finished and tested on Windows (section 12).
+
+## 1. Summary
+
+| Area | Decision |
+|---|---|
+| Shell and backend | Tauri v2 with a Rust backend, compiled to a native executable |
+| Starting point | Your template `tauri_react_vite_ts_script_antd_i18next_tokio_styled_v2` |
+| Frontend | TypeScript, React, Monaco Editor, antd |
+| Temporary contents | Plain files, one per tab, plus one small JSON manifest per session. No database |
+| Find and replace | One Rust search engine for open tabs and the file system |
+| Scripting | TypeScript/JavaScript built in, C# as an optional add-on, any other language through external commands |
+| Plugins | Not in version 1. Scripts with a manifest cover the known need |
+| Old data | One-time import from the SQLite database |
+
+Two limits to know up front:
+
+- **"Native" covers the backend only.** Monaco needs a browser engine, so the UI runs in the system's web view (WebView2, WKWebView or WebKitGTK). Nothing is bundled as with Electron, but the web view still uses memory. If that is not light enough, Monaco is the wrong editor.
+- **Linux is the main platform risk.** WebKitGTK has known rendering problems on some GPU drivers, and I found no confirmation that Monaco works well in it. Phase 0 tests this before anything is built on it.
+
+## 2. What the current software does
+
+About 4,400 lines of the logic are in `FormMain.cs` and 2,200 in `FormSearchAndReplace.cs`. UI, persistence and logic are mixed, so code can't be carried over. Behaviour can.
+
+### 2.1 Why temporary files are slow
+
+Moving to files is right, but SQLite itself is only part of the cause. These patterns must not be repeated:
+
+| Finding | Where |
+|---|---|
+| Every text change encodes the **whole document** to a new byte array, and copies it again for the search | `FormMain.sttcMain_DocumentTextChanged` (3432) |
+| Auto-save runs on the UI thread and calls `SaveChanges()` **once per open tab**, changed or not | `FormMain.SaveDocumentsToDatabase` (1476) |
+| A changed document is always rewritten as a whole blob | `FileSave.FileContents` |
+| Startup loads the contents of **all tabs** and creates an editor for each before showing the active one | `FormMain.LoadDocumentsFromDatabase` (1588) |
+| The existing "use file system" option doesn't help: the contents are assigned to the database entity as well | `EntityHelpers/FileSaveHelper.cs:118` |
+
+### 2.2 Bugs not to copy
+
+- **Replace in files can corrupt files.** `FormSearchAndReplace.cs:1248` reads without giving an encoding and line 1268 writes UTF-8. A Windows-1252 file containing `ä` is damaged, and a byte order mark is lost. Avoid this feature on non-UTF-8 files in the current version.
+- Find and replace in files reads the disk even if the file is open with unsaved changes.
+- "In hidden files" and "In hidden folders" exist in the dialog, but no code reads them.
+- A second instance passes file names through a fixed TCP port (50670).
+
+### 2.3 Features
+
+| Feature | Rewrite |
+|---|---|
+| Tabs, sessions, recent files, unsaved "new" files, file change detection | Version 1 |
+| Find, replace, find in files, mark, count, result tree | Version 1 |
+| C# snippets (text and lines types) | Version 1, as an add-on |
+| Encodings, line endings, language selection | Version 1 |
+| Sort, remove duplicates, JSON/XML format, Base64, insert date | Version 1, as built-in commands |
+| Diff, folding, zoom, word wrap, whitespace, brace matching, URL links | Version 1, provided by Monaco |
+| Five highlight styles | Version 1, as Monaco decorations |
+| English and Finnish UI | Version 1, with i18next from the template |
+| Spell checking (Hunspell, Voikko) | Version 1.1 |
+| Printing, HTML export | Version 1.1, from Monaco's colorized HTML |
+| Notepad++ themes | Later, as a converter, if still wanted |
+| NSIS and Inno Setup highlighting | Later. Monaco has neither, so both need a grammar |
+| Right-to-left editing | Dropped. Monaco's support is limited |
+| WinForms plugins | Dropped, see 6.4 |
+| Hex editor | Dropped. The form is never opened in the current software |
+
+## 3. Architecture
+
+```
+┌───────────────── System web view ──────────────────┐
+│ React UI: tabs, menus, search panel, results        │
+│ Monaco: one editor, one text model per loaded tab   │
+│ Web Worker: TypeScript/JavaScript scripts           │
+└──────────────┬──────────────────────────────────────┘
+               │ Tauri commands (JSON, raw bytes for text), events
+┌──────────────┴──────── Rust backend ────────────────┐
+│ documents   open/save, encoding, line endings       │
+│ sessions    temporary files, manifest, recovery     │
+│ search      open tabs + file system                 │
+│ watcher     external file changes                   │
+│ scripts     snippet storage, external commands      │
+└──────────────┬──────────────────────────────────────┘
+               │ stdin/stdout, started only when needed
+        C# script host (.NET, optional add-on)
+```
+
+**Why Tauri.** It meets the native backend requirement, and you already maintain a current template with settings, localization, themes, updater and window handling. The alternatives are weaker here:
+
+- *.NET with Photino and Native AOT* keeps the backend in C#, but Native AOT has no dynamic code loading, so C# scripts would need a separate process anyway.
+- *Wails (Go)* is comparable, but you would start from zero.
+
+**Text ownership.** Monaco owns the text of a loaded tab. Rust keeps a copy that is updated after a pause in typing. Each update carries a version number so late ones are ignored. Before a search, save or exit, the frontend sends any pending text first.
+
+Start by sending the whole text as raw bytes. Switch to sending only the changes if the measurements in phase 0 require it.
+
+**Structure.** Put the Rust logic in crates without a Tauri dependency (`core`, `search`), so it can be tested without a window.
+
+## 4. Temporary storage
+
+```
+<app data>/ScriptNotepad/
+  settings.json
+  scripts/                     one file per script, see 6
+  sessions/<session id>/
+    session.json               tabs, order, active tab, metadata
+    session.json.bak           previous good version
+    history.json               recent files, search history
+    buffers/<document id>.txt  contents, always UTF-8
+```
+
+Metadata per tab: title, original path, encoding, line ending, language, cursor and folding state, zoom, spell checking, pin state, and the size, time and hash of the file when last read.
+
+Rules:
+
+1. **Closing never asks anything.** On exit, pending text is written and the window closes.
+2. **Only changed tabs are written**, about 500 ms after typing stops and at least every 5 s during continuous typing. All writing happens off the UI thread.
+3. **Writes are atomic:** temporary file, flush, rename. A crash leaves either the old or the new version.
+4. **Startup reads `session.json` and the active tab only.** Other tabs load when activated.
+5. **Open files also get a snapshot** (default limit 10 MB), so a file deleted from disk can still be kept, as today.
+6. **Recovery:** if the manifest is damaged, use the backup. Buffer files missing from it are shown as recovered tabs.
+7. **Closed unsaved tabs** stay in the history up to a limit (currently 100), so they can be reopened.
+8. **One instance** owns the folder. Later starts pass their file names to it with Tauri's single-instance plugin.
+
+### Files on disk
+
+- A file is written only when the user saves it, in its original encoding and with its byte order mark.
+- If the text can't be represented in that encoding, say which characters are the problem and offer UTF-8.
+- If a file has bytes that are invalid in the detected encoding, warn and offer another encoding before allowing a save.
+- **Mixed line endings:** Monaco converts them to one style on load (confirmed in its source). Detect this before loading and tell the user that saving will make them uniform. The rare types the current version recognises (RS, ATASCII and others) are not supported.
+- **Large files:** Monaco turns off highlighting above 20 MB or 300,000 lines. Ask before opening files over 50 MB.
+- External changes keep today's three questions (changed, deleted, reappeared), but as a bar in the tab rather than a dialog. A tab without unsaved changes can reload automatically.
+
+## 5. Find and replace
+
+One engine handles every scope, so a pattern gives the same result everywhere. Monaco's own find box is replaced, because it uses JavaScript regular expressions, which differ from Rust's.
+
+**Scopes:** selection, current tab, all open tabs, folder, and folder plus open tabs.
+
+**The open tab wins.** If a file in the folder is open, its current text is searched, not the disk version, and it is listed once.
+
+| Mode | Behaviour, same as today |
+|---|---|
+| Normal | Plain text |
+| Extended | `\n`, `\r`, `\t`, `\x..` are interpreted |
+| Simple extended | `*` many characters, `#` many digits, `?` one character, `%` one digit |
+| Regular expression | With groups in the replacement |
+
+Options: match case, whole word, wrap around, subfolders, hidden files, file filters, maximum size, and skipping binary files. Respecting `.gitignore` is new and off by default.
+
+**Engine:**
+- `fancy-regex`, which supports look-around and backreferences as .NET does, and uses the fast linear engine when a pattern needs neither. Patterns that do need them can be very slow, so a backtracking limit and a cancel button are required.
+- `ignore` (from ripgrep) walks folders in parallel.
+- All modes are translated to a regular expression.
+- Some .NET syntax will differ. Collect the patterns you actually use as tests.
+
+**Results:**
+- Streamed to the panel in batches, grouped by file, cancellable, in a virtualized list.
+- Rust counts bytes and Monaco counts UTF-16 units, so positions are converted in one place, tested with `ä`, emoji and tabs.
+- Results from an edited tab are refreshed or marked outdated, never applied to the wrong place.
+
+**Replace:**
+- In open tabs: applied as Monaco edits, so Undo works. The file isn't saved. A tab that hasn't been loaded yet is loaded first.
+- In closed files: show a preview with checkboxes, keep the encoding and line endings, check the file hasn't changed since the search, write atomically, and keep a backup so the whole operation can be reverted.
+
+## 6. Scripts and plugins
+
+### 6.1 One contract for all languages
+
+A script receives text and returns text. The result is applied as one undoable edit, and an error or timeout leaves the document untouched.
+
+```ts
+interface ScriptInput {
+  kind: "text" | "lines";
+  text: string;            // selection, or the whole document
+  lines?: string[];        // line endings included, as today
+  fileName?: string;
+  languageId: string;
+}
+```
+
+Scripts are ordinary files in `scripts/`, so they can be versioned and edited anywhere. A small JSON file beside each gives its name, type, shortcut and menu position.
+
+### 6.2 Languages
+
+| Language | How it runs | Cost |
+|---|---|---|
+| **TypeScript/JavaScript** (default) | Web Worker, terminated on timeout | Nothing to install. Monaco already includes completion and type checking |
+| **C#** (add-on) | Separate .NET process with Roslyn | See 6.3 |
+| **Anything else** | External command: text in on stdin, result on stdout | Python, PowerShell, `jq`, `sed` and so on, if installed |
+
+This makes a built-in Lua or Python interpreter unnecessary.
+
+### 6.3 C#
+
+Your existing snippets should run **unchanged**: the host keeps the two entry points `ManipulateText.Evaluate(string)` and `ManipulateLineLines.Evaluate(List<string>)`.
+
+I tested this with a minimal host (Roslyn 4.11, .NET 10, your PC) running a script in the current text template:
+
+| Measurement | Result |
+|---|---|
+| Size without the .NET runtime | 9.5 MB |
+| .NET runtime, if bundled | about 77 MB more |
+| First run, including process start | about 0.9 s |
+| Compiling a changed script after that | about 45 ms |
+| Running it | about 1 ms |
+| Memory while running | about 210 MB |
+
+So the host must not be part of the normal startup:
+
+- Start it on the first C# run, keep it for later runs, and stop it after 5 idle minutes.
+- A script that hangs is ended by killing the process. The editor isn't affected.
+- Ship it as an optional add-on that uses an installed .NET runtime. If none is found, explain how to get one.
+- C# completion in the script editor is not included. Compile errors are shown at their lines.
+
+**Security:** C# scripts and external commands have the user's full rights, as today. TypeScript scripts get no file access, and the app needs a real content security policy (the template has `"csp": null`).
+
+### 6.4 Plugins
+
+Don't build a plugin system in version 1. The current interface hands plugins the main form, the menu and the Scintilla control, so old plugins can't work. The only example, modified ROT-13, is a ten-line script in the new model.
+
+If scripts prove too limited, extend them in this order:
+1. Scripts that can read and create several tabs and ask for input.
+2. Events, such as "before save".
+3. Script packages: a folder with a manifest and requested permissions.
+
+Avoid native plugin libraries. They tie plugins to one platform and one build.
+
+## 7. Importing old data
+
+A separate small program, `scriptnotepad-import`, keeps SQLite out of the editor. It opens `ScriptNotepadEntityCore.sqlite` read-only and never changes it. The old version must be closed first.
+
+| From | To |
+|---|---|
+| `FileSessions` | Session folders |
+| `FileSaves` | Buffers and tab metadata, decoded with the stored encoding. Reads the temporary file if the session used that option |
+| `RecentFiles`, `SearchAndReplaceHistories`, path and filter history | `history.json` |
+| `CodeSnippets` | `scripts/*.csx` |
+| `ScriptNotepad.xml` | Font, tab width, colours, locale and limits |
+
+Folding state and plugins are not imported. The program reports counts per table and lists everything it couldn't convert.
+
+## 8. Phases
+
+Sizes are relative: S is days, M is one to two weeks, L is three or more weeks for one person. These are estimates.
+
+| # | Phase | Size | Done when |
+|---|---|---|---|
+| 0 | **Feasibility.** Monaco in the template on Windows, Linux and macOS. Measure typing, clipboard, AltGr and dead keys (`@ { [ ~`), and sending 1 and 10 MB texts to Rust | S | Linux is confirmed, or a decision is made about it |
+| 1 | **Storage.** Sessions, buffers, atomic writes, recovery, lazy tabs | M | Killing the process while typing loses at most 5 s of text, and 100 tabs restore correctly |
+| 2 | **Editor.** Open and save, encodings, line endings, languages, file watching, single instance, menus, settings | L | You can use it for daily notes |
+| 3 | **Search.** Whole of section 5 | L | All scopes and modes pass the same test set |
+| 4 | **Import** | S | Your real database imports with nothing missing |
+| 5 | **Scripts.** TypeScript, external commands, C# host, built-in text commands | M | Your existing C# snippets run unchanged |
+| 6 | **Release 1.0.** Diff, marks, Finnish UI, installers, signing, updates | M | Installable on all supported systems |
+| 7 | **1.1.** Spell checking, printing, HTML export | M | |
+
+Import comes before scripts so you can switch to the new editor early and test with real data.
+
+**Targets to measure in every phase** (proposed, not yet verified):
+
+| Measure | Target |
+|---|---|
+| Start to editable active tab, with 100 tabs | under 1 s |
+| Switching to a tab not yet loaded, 1 MB | under 150 ms |
+| Auto-save of one 1 MB tab | no visible pause |
+| Installer without the C# add-on | under 20 MB |
+
+## 9. Risks
+
+| Risk | Handling |
+|---|---|
+| Monaco or web view problems on Linux | Phase 0. If it fails: CodeMirror 6 instead of Monaco, or Linux support later |
+| Data loss, the worst failure for this software | Atomic writes, backup manifest, recovery, and tests that kill the process mid-write |
+| Regular expression differences from .NET | Test set from your own patterns, and documented differences |
+| Web view memory use | Unload the models of tabs not used recently |
+| Finnish spell checking | `spellbook` (Rust) reads Hunspell dictionaries. Finnish needs Voikko: `voikko-rs` requires libvoikko to be installed, and `@yongsk0066/voikko` is a young WebAssembly port. Check licences before choosing |
+
+## 10. Decisions for you
+
+Each has a default, so none of them blocks phase 0.
+
+1. **Repository.** Default: a new one created from your template. This one stays as it is for the old version.
+2. **C# runtime.** Default: use the installed .NET. The alternative is a download of about 85 MB that works everywhere.
+3. **Linux in version 1.** Default: yes, if phase 0 succeeds.
+4. **Mobile.** The template supports it. Default: leave it out.
+
+## 11. Phase 0 results
+
+Project: `C:\Files\GitHub\ScriptNotepadNext`, created from the template. Run `node scripts/run-feasibility.mjs` after `npm run test-release` to repeat the measurements.
+
+### Windows: passed
+
+Release build, Monaco 0.58.0, WebView2 158, Ryzen 7 9800X3D, 62 GB of memory. Median of three runs. This is a fast PC, so expect slower results elsewhere.
+
+| Measurement | 1 MB text | 10 MB text |
+|---|---|---|
+| Open in the editor | 29 ms | 66 ms |
+| Typing one character, UI thread blocked (95 %) | 0.7 ms | 0.6 ms |
+| Get the text for saving, UI thread blocked | 3 ms | 29 ms |
+| Send to Rust as raw bytes | 9 ms | 79 ms |
+| Send to Rust as JSON | 15 ms | 131 ms |
+| Read from Rust | 7 ms | 57 ms |
+| Atomic write with flush | 7 ms | 13 ms |
+
+| Other | Result |
+|---|---|
+| Process start to editor created | 0.66 s, with no files to restore |
+| Switching between 100 open tabs of 100 KB (95 %) | 18 ms |
+| Executable | 13.9 MB, 7.1 MB compressed with gzip |
+| Memory when idle, all web view processes | 260 MB private |
+| Text with `ä` and emoji, editor to Rust and back | Identical |
+| TypeScript worker, and stopping an endless script | Work with a strict content security policy |
+
+Conclusions:
+
+- **Sending the whole text is fast enough.** Syncing only the changes isn't needed in version 1. Above 10 MB, wait longer between saves, because getting the text takes about two frames.
+- **Use raw bytes**, not JSON, for text.
+- **Mixed line endings are lost on load**, as expected, so they must be detected before that.
+- **Memory is the weak point**, not speed. 260 MB is the price of the web view.
+
+Keyboard, tested by hand by the user: the keys work in Monaco. Dead keys were a problem in the Scintilla.NET control of the old version, so its AltGr workaround (`SimulateAltGrKey`) is not carried over.
+
+### All systems on GitHub runners
+
+[Run 49354684334](https://github.com/VPKSoft/ScriptNotepadNext/actions/runs/49354684334), median of three. These are slow virtual machines without a real GPU, so compare the columns with each other, not with the table above.
+
+| Measurement | Windows | macOS | Linux |
+|---|---|---|---|
+| Process start to editor created | 1.1 s | 2.2 s | 1.3 s |
+| Open 1 MB | 114 ms | 46 ms | 246 ms |
+| Typing in 1 MB, UI thread blocked (95 %) | 1.2 ms | 3 ms | 7 ms |
+| **Typing in 1 MB, to next frame (95 %)** | 32 ms | 28 ms | **155 ms** |
+| **Typing in 10 MB, to next frame (95 %)** | 32 ms | 29 ms | **288 ms** |
+| Send 10 MB to Rust as raw bytes | 253 ms | 7 ms | 37 ms |
+| **Switching between 100 tabs (95 %)** | 29 ms | 45 ms | **204 ms** |
+| Text round trip, TypeScript worker, stopping a script | Work | Work | Work |
+
+- **Everything works on all three systems**, including Monaco in WebKitGTK 2.52.6.
+- **macOS shows no problem.**
+- **Linux draws about five to ten times slower than the others.** Monaco itself needs only 7 ms per character, so the rest of the time is spent elsewhere, probably in drawing. The runner logged that accelerated rendering wasn't available, which may explain it, but the Windows runner has no real GPU either. This can't be decided without a PC with a graphics card. As measured, typing would feel slow.
+
+### Still open
+
+- Clipboard to and from other programs on Windows, not yet confirmed.
+- AltGr, dead keys and clipboard on a real keyboard on Linux and macOS.
+- **Drawing speed on Linux**, see above.
+- `npm audit` reports DOMPurify, which Monaco depends on. No fixed Monaco version was available.
+
+## 12. Phase 1 results
+
+Sessions, tabs, automatic saving, recovery, reopening closed tabs and safe closing work. Tested with the release build on Windows, 2026-12-14, with `scripts/test-storage.mjs`.
+
+| Goal | Result |
+|---|---|
+| Killing the process while typing loses at most 5 s | Passed. The longest loss was 4.0 s, and the rest was always exactly what was typed |
+| 100 tabs restore correctly | Passed. The active tab of 100 KB is visible 0.7 to 0.8 s after starting, the others are loaded when opened |
+| Closing the window right after typing | Nothing is lost |
+| Saving fails when closing | The program asks, and the text stays in the editor |
+| A tab file that isn't valid text | An error is shown and the file is left unchanged |
+| Killing the process during a disk write, 25 times | No damaged file |
+
+Saving happens 0.5 s after typing stops and at the latest after 4 s of continuous typing. Above 10 million characters the pause is 3 s.
+
+Not tested: Linux and macOS, a power failure, saving before an update is installed, and that a second start brings the open window to the front (it does exit, as it should). Quitting with Cmd+Q on macOS may skip the last save, so it can lose up to about 4 s.
+
+Left for later phases: opening and saving real files, encodings, deleting sessions, and renaming and reordering tabs.
