@@ -3,5 +3,12 @@
     "saveFailed": "Failed to save the settings.",
     "saveSuccess": "Settings were saved successfully.",
     "saveWindowPosition": "Save window position",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "fontFamily": "Editor font",
+    "fontSize": "Font size",
+    "tabSize": "Tab width",
+    "insertSpaces": "Indent with spaces",
+    "wordWrap": "Wrap long lines",
+    "showWhitespace": "Show spaces and tabs",
+    "minimap": "Minimap"
 }

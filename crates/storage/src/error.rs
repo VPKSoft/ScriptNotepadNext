@@ -16,6 +16,8 @@ pub enum Error {
     /// The file was written by a newer version of the application.
     NewerVersion(PathBuf),
     UnknownSession(Uuid),
+    /// The open session can't be deleted.
+    SessionOpen(Uuid),
     UnknownDocument(Uuid),
     /// The contents aren't UTF-8.
     InvalidText(Uuid),
@@ -41,6 +43,7 @@ impl fmt::Display for Error {
                 path.display()
             ),
             Self::UnknownSession(id) => write!(f, "The session {id} doesn't exist"),
+            Self::SessionOpen(id) => write!(f, "The session {id} is open"),
             Self::UnknownDocument(id) => write!(f, "The document {id} isn't open"),
             Self::InvalidText(id) => write!(f, "The contents of the document {id} aren't UTF-8"),
         }

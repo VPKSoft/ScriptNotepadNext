@@ -1,10 +1,13 @@
 use config::{get_app_config, get_config_path, set_app_config, AppConfig};
 
+#[cfg(desktop)]
+use tauri::Emitter;
 use tauri::Manager;
 
 mod closing;
 mod config;
 pub mod feasibility;
+mod files;
 pub mod relaunch;
 mod session;
 
@@ -17,6 +20,9 @@ pub async fn run() {
             .manage(feasibility::BenchBuffer::default())
             .manage(session::Sessions::default())
             .manage(closing::Closing::default())
+            .manage(files::PendingFiles::from_arguments())
+            .manage(files::KnownChanges::default())
+            .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_os::init())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_shell::init())
@@ -43,6 +49,18 @@ pub async fn run() {
                 session::tab_set_view_state,
                 session::buffer_load,
                 session::buffer_save,
+                session::session_delete,
+                session::tab_rename,
+                session::tab_move,
+                session::tab_set_language,
+                files::files_take_pending,
+                files::file_open,
+                files::file_save,
+                files::file_reload,
+                files::file_keep,
+                files::files_check,
+                files::tab_set_format,
+                files::recent_clear,
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,
@@ -55,11 +73,13 @@ pub async fn run() {
     {
         let mut builder = tauri::Builder::default();
         // Must be the first plugin. The variables are for tests, which run beside a normal instance.
-        if [session::DATA_DIR_VARIABLE, "FEASIBILITY_REPORT"]
+        let separate = [session::DATA_DIR_VARIABLE, "FEASIBILITY_REPORT"]
             .iter()
-            .all(|name| std::env::var_os(name).is_none())
-        {
-            builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            .any(|name| std::env::var_os(name).is_some());
+        if !separate || std::env::var_os("SCRIPTNOTEPAD_SINGLE_INSTANCE").is_some() {
+            builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+                app.state::<files::PendingFiles>().add(args, &cwd);
+                let _ = app.emit(files::OPEN_FILES, ());
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.unminimize();
                     let _ = window.set_focus();
@@ -71,6 +91,9 @@ pub async fn run() {
             .manage(feasibility::BenchBuffer::default())
             .manage(session::Sessions::default())
             .manage(closing::Closing::default())
+            .manage(files::PendingFiles::from_arguments())
+            .manage(files::KnownChanges::default())
+            .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_shell::init())
             .plugin(tauri_plugin_updater::Builder::default().build())
@@ -104,6 +127,18 @@ pub async fn run() {
                 session::tab_set_view_state,
                 session::buffer_load,
                 session::buffer_save,
+                session::session_delete,
+                session::tab_rename,
+                session::tab_move,
+                session::tab_set_language,
+                files::files_take_pending,
+                files::file_open,
+                files::file_save,
+                files::file_reload,
+                files::file_keep,
+                files::files_check,
+                files::tab_set_format,
+                files::recent_clear,
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,

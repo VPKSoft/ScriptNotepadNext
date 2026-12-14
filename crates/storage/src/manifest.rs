@@ -1,8 +1,9 @@
+use notepad_documents::{Format, Stamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 /// Increase when an older version of the application can't use the file without losing something.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// The metadata of a tab. The contents are in a separate file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -17,6 +18,20 @@ pub struct Document {
     /// The cursor, scroll and folding state. Only the editor knows the format.
     #[serde(default)]
     pub view_state: serde_json::Value,
+    /// The file on the disk, if the document has one.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// How the file was stored when it was last read or written.
+    #[serde(default)]
+    pub stamp: Option<Stamp>,
+    #[serde(flatten)]
+    pub format: Format,
+    /// The contents or the format differ from the file. Not used without a file.
+    #[serde(default)]
+    pub modified: bool,
+    /// The file couldn't be decoded exactly, so saving it would damage it.
+    #[serde(default)]
+    pub lossy: bool,
 }
 
 fn default_language() -> String {
@@ -30,6 +45,11 @@ impl Document {
             title,
             language: default_language(),
             view_state: serde_json::Value::Null,
+            path: None,
+            stamp: None,
+            format: Format::default(),
+            modified: false,
+            lossy: false,
         }
     }
 
@@ -62,6 +82,9 @@ pub struct Manifest {
     /// The latest is first.
     #[serde(default)]
     pub closed: Vec<ClosedDocument>,
+    /// The files opened or saved in this session. The latest is first.
+    #[serde(default)]
+    pub recent: Vec<String>,
 }
 
 pub enum ParseError {
@@ -77,6 +100,7 @@ impl Manifest {
             active: None,
             tabs: Vec::new(),
             closed: Vec::new(),
+            recent: Vec::new(),
         }
     }
 
@@ -90,7 +114,10 @@ impl Manifest {
         if version > VERSION {
             return Err(ParseError::NewerVersion);
         }
-        serde_json::from_slice(bytes).map_err(|_| ParseError::Damaged)
+        let mut manifest: Self = serde_json::from_slice(bytes).map_err(|_| ParseError::Damaged)?;
+        // It is written in the current format the next time, which older versions must not open.
+        manifest.version = VERSION;
+        Ok(manifest)
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {

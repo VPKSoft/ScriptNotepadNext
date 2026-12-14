@@ -19,7 +19,7 @@ const CLOSED_TABS: usize = 100;
 #[derive(Default)]
 pub struct Sessions(Mutex<Option<Store>>);
 
-type CommandResult<T> = Result<T, String>;
+pub type CommandResult<T> = Result<T, String>;
 
 #[derive(Serialize)]
 pub struct OpenedSession {
@@ -34,7 +34,7 @@ impl Sessions {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn with<T>(
+    pub fn with<T>(
         &self,
         action: impl FnOnce(&mut Store) -> notepad_storage::Result<T>,
     ) -> CommandResult<T> {
@@ -43,7 +43,7 @@ impl Sessions {
         action(store).map_err(|e| e.to_string())
     }
 
-    fn change(
+    pub fn change(
         &self,
         action: impl FnOnce(&mut Store) -> notepad_storage::Result<()>,
     ) -> CommandResult<SessionView> {
@@ -97,6 +97,11 @@ pub fn session_rename(name: String, sessions: State<'_, Sessions>) -> CommandRes
     sessions.change(|store| store.rename_session(&name))
 }
 
+#[tauri::command(async)]
+pub fn session_delete(id: Uuid, sessions: State<'_, Sessions>) -> CommandResult<()> {
+    sessions.with(|store| store.delete_session(id))
+}
+
 /// Opens another session and returns it with what had to be repaired in it.
 #[tauri::command(async)]
 pub fn session_switch(
@@ -130,6 +135,33 @@ pub fn tab_activate(id: Uuid, sessions: State<'_, Sessions>) -> CommandResult<Se
 }
 
 #[tauri::command(async)]
+pub fn tab_rename(
+    id: Uuid,
+    title: String,
+    sessions: State<'_, Sessions>,
+) -> CommandResult<SessionView> {
+    sessions.change(|store| store.set_title(id, title))
+}
+
+#[tauri::command(async)]
+pub fn tab_move(
+    id: Uuid,
+    index: usize,
+    sessions: State<'_, Sessions>,
+) -> CommandResult<SessionView> {
+    sessions.change(|store| store.move_tab(id, index))
+}
+
+#[tauri::command(async)]
+pub fn tab_set_language(
+    id: Uuid,
+    language: String,
+    sessions: State<'_, Sessions>,
+) -> CommandResult<SessionView> {
+    sessions.change(|store| store.set_language(id, language))
+}
+
+#[tauri::command(async)]
 pub fn tab_set_view_state(
     id: Uuid,
     view_state: serde_json::Value,
@@ -152,7 +184,12 @@ pub fn buffer_save(request: Request<'_>, sessions: State<'_, Sessions>) -> Comma
     let id = header(&request, "id")?;
     let epoch = header(&request, "epoch")?;
     let revision = header(&request, "revision")?;
-    sessions.with(|store| store.save_buffer(id, epoch, revision, text).map(drop))
+    let modified = header(&request, "modified")?;
+    sessions.with(|store| {
+        store
+            .save_buffer(id, epoch, revision, modified, text)
+            .map(drop)
+    })
 }
 
 fn header<T: std::str::FromStr>(request: &Request<'_>, name: &str) -> CommandResult<T> {

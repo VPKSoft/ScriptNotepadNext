@@ -4,6 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use notepad_documents::{Format, Stamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -14,6 +15,7 @@ use crate::manifest::{ClosedDocument, Document, Manifest, ParseError};
 const MANIFEST: &str = "session.json";
 const BACKUP: &str = "session.json.bak";
 const BUFFER_EXTENSION: &str = "txt";
+const RECENT_LIMIT: usize = 30;
 
 /// What had to be repaired when the session was opened.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -40,11 +42,28 @@ pub struct SessionView {
     pub active: Option<Uuid>,
     pub tabs: Vec<Document>,
     pub closed: Vec<ClosedDocument>,
+    pub recent: Vec<String>,
+}
+
+/// A version of a file on the disk.
+#[derive(Debug, Clone)]
+pub struct FileVersion {
+    pub path: String,
+    pub stamp: Stamp,
+    pub format: Format,
+    pub lossy: bool,
+}
+
+/// The saved contents of a tab.
+#[derive(Debug)]
+pub struct StoredText {
+    pub text: String,
+    pub revision: Option<Revision>,
 }
 
 /// Identifies a version of the contents. The epoch grows when the user interface is loaded again,
 /// because its revisions start from the beginning then.
-type Revision = (u64, u64);
+pub type Revision = (u64, u64);
 
 struct Session {
     id: Uuid,
@@ -123,6 +142,7 @@ impl Store {
             active: manifest.active,
             tabs: manifest.tabs.clone(),
             closed: manifest.closed.clone(),
+            recent: manifest.recent.clone(),
         }
     }
 
@@ -169,6 +189,22 @@ impl Store {
         self.session.commit(manifest)
     }
 
+    /// Deletes a session that isn't open, with all its contents.
+    pub fn delete_session(&mut self, id: Uuid) -> Result<()> {
+        if id == self.session.id {
+            return Err(Error::SessionOpen(id));
+        }
+        let sessions = self.root.join("sessions");
+        let directory = sessions.join(id.to_string());
+        if !directory.is_dir() {
+            return Err(Error::UnknownSession(id));
+        }
+        // After the renaming it isn't a session anymore, even if deleting is interrupted.
+        let deleted = sessions.join(format!("deleted-{id}"));
+        fs::rename(&directory, &deleted).map_err(Error::io(&directory))?;
+        fs::remove_dir_all(&deleted).map_err(Error::io(&deleted))
+    }
+
     fn remember_session(&self) -> Result<()> {
         if active_session(&self.root) == Some(self.session.id) {
             return Ok(());
@@ -196,6 +232,83 @@ impl Store {
         Ok(document)
     }
 
+    /// Adds a tab for a file and makes it active.
+    pub fn add_file_tab(
+        &mut self,
+        title: String,
+        language: String,
+        file: FileVersion,
+        text: &str,
+    ) -> Result<Uuid> {
+        let mut document = Document::new(title);
+        document.language = language;
+        let id = document.id;
+        let path = self.session.buffer_path(id);
+        atomic::write(&path, text.as_bytes()).map_err(Error::io(&path))?;
+
+        let mut manifest = self.session.manifest.clone();
+        remember_file(&mut manifest, &file.path);
+        take_file(&mut document, file);
+        manifest.active = Some(id);
+        manifest.tabs.push(document);
+        self.session.commit(manifest)?;
+        Ok(id)
+    }
+
+    pub fn document(&self, id: Uuid) -> Result<&Document> {
+        Ok(&self.session.manifest.tabs[self.session.tab(id)?])
+    }
+
+    pub fn set_title(&mut self, id: Uuid, title: String) -> Result<()> {
+        self.change_tab(id, |document| document.title = title)
+    }
+
+    pub fn set_language(&mut self, id: Uuid, language: String) -> Result<()> {
+        self.change_tab(id, |document| document.language = language)
+    }
+
+    /// Changes how the document is saved the next time.
+    pub fn set_format(&mut self, id: Uuid, format: Format) -> Result<()> {
+        self.change_tab(id, |document| {
+            document.modified |= document.path.is_some() && document.format != format;
+            document.format = format;
+        })
+    }
+
+    /// Takes note of the current version of the file without using its contents.
+    ///
+    /// `keep` tells that the contents in the tab are wanted instead of those in the file.
+    pub fn set_stamp(&mut self, id: Uuid, stamp: Option<Stamp>, keep: bool) -> Result<()> {
+        self.change_tab(id, |document| {
+            document.stamp = stamp.or(document.stamp);
+            document.modified |= keep;
+        })
+    }
+
+    /// Moves the tab to another place.
+    pub fn move_tab(&mut self, id: Uuid, index: usize) -> Result<()> {
+        let from = self.session.tab(id)?;
+        let mut manifest = self.session.manifest.clone();
+        let document = manifest.tabs.remove(from);
+        manifest
+            .tabs
+            .insert(index.min(manifest.tabs.len()), document);
+        self.session.commit(manifest)
+    }
+
+    pub fn clear_recent(&mut self) -> Result<()> {
+        let mut manifest = self.session.manifest.clone();
+        manifest.recent.clear();
+        self.session.commit(manifest)
+    }
+
+    fn change_tab(&mut self, id: Uuid, change: impl FnOnce(&mut Document)) -> Result<()> {
+        let index = self.session.tab(id)?;
+        let mut manifest = self.session.manifest.clone();
+        change(&mut manifest.tabs[index]);
+        self.session.commit(manifest)
+    }
+
     pub fn set_active(&mut self, id: Uuid) -> Result<()> {
         self.session.tab(id)?;
         let mut manifest = self.session.manifest.clone();
@@ -204,10 +317,7 @@ impl Store {
     }
 
     pub fn set_view_state(&mut self, id: Uuid, view_state: serde_json::Value) -> Result<()> {
-        let index = self.session.tab(id)?;
-        let mut manifest = self.session.manifest.clone();
-        manifest.tabs[index].view_state = view_state;
-        self.session.commit(manifest)
+        self.change_tab(id, |document| document.view_state = view_state)
     }
 
     /// Closes the tab. Its contents are kept for [`Self::reopen_tab`] unless it is empty.
@@ -277,15 +387,17 @@ impl Store {
 
     /// Saves the contents unless a newer version has been saved already.
     ///
+    /// `modified` tells whether the contents differ from the file of the document.
     /// Returns whether the contents were written.
     pub fn save_buffer(
         &mut self,
         id: Uuid,
         epoch: u64,
         revision: u64,
+        modified: bool,
         text: &[u8],
     ) -> Result<bool> {
-        self.session.tab(id)?;
+        let was_modified = self.document(id)?.modified;
         if std::str::from_utf8(text).is_err() {
             return Err(Error::InvalidText(id));
         }
@@ -294,10 +406,55 @@ impl Store {
         if saved.is_some_and(|saved| *saved >= version) {
             return Ok(false);
         }
+        // A crash between the two writes must never leave changed contents marked as unmodified,
+        // because they could then be replaced by the file without asking.
+        if modified && !was_modified {
+            self.change_tab(id, |document| document.modified = true)?;
+        }
         let path = self.session.buffer_path(id);
         atomic::write(&path, text).map_err(Error::io(&path))?;
         self.session.revisions.insert(id, version);
+        if !modified && was_modified {
+            self.change_tab(id, |document| document.modified = false)?;
+        }
         Ok(true)
+    }
+
+    /// The saved contents, for writing them into a file.
+    pub fn stored_text(&self, id: Uuid) -> Result<StoredText> {
+        let text = String::from_utf8(self.load_buffer(id)?).map_err(|_| Error::InvalidText(id))?;
+        let revision = self.session.revisions.get(&id).copied();
+        Ok(StoredText { text, revision })
+    }
+
+    /// The contents from [`Self::stored_text`] have been written into a file.
+    pub fn file_saved(
+        &mut self,
+        id: Uuid,
+        title: String,
+        language: String,
+        file: FileVersion,
+        saved: Option<Revision>,
+    ) -> Result<()> {
+        // The user may have continued typing during the writing.
+        let modified = self.session.revisions.get(&id) != saved.as_ref();
+        let index = self.session.tab(id)?;
+        let mut manifest = self.session.manifest.clone();
+        remember_file(&mut manifest, &file.path);
+        let document = &mut manifest.tabs[index];
+        document.title = title;
+        document.language = language;
+        take_file(document, file);
+        document.modified = modified;
+        self.session.commit(manifest)
+    }
+
+    /// Replaces the contents with those of the file.
+    pub fn file_reloaded(&mut self, id: Uuid, file: FileVersion, text: &str) -> Result<()> {
+        self.session.tab(id)?;
+        let path = self.session.buffer_path(id);
+        atomic::write(&path, text.as_bytes()).map_err(Error::io(&path))?;
+        self.change_tab(id, |document| take_file(document, file))
     }
 }
 
@@ -415,6 +572,20 @@ impl Session {
     fn buffer_path(&self, id: Uuid) -> PathBuf {
         self.buffers().join(format!("{id}.{BUFFER_EXTENSION}"))
     }
+}
+
+fn take_file(document: &mut Document, file: FileVersion) {
+    document.path = Some(file.path);
+    document.stamp = Some(file.stamp);
+    document.format = file.format;
+    document.lossy = file.lossy;
+    document.modified = false;
+}
+
+fn remember_file(manifest: &mut Manifest, path: &str) {
+    manifest.recent.retain(|recent| recent != path);
+    manifest.recent.insert(0, path.into());
+    manifest.recent.truncate(RECENT_LIMIT);
 }
 
 /// `None` if the file is missing or damaged. Other problems are errors, so that a file that can't

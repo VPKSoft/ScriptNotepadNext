@@ -1,6 +1,6 @@
 # ScriptNotepad rewrite plan
 
-Status, 2026-12-14: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phase 1 is finished and tested on Windows (section 12).
+Status, 2026-12-14: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 and 2 are finished and tested on Windows (sections 12 and 13).
 
 ## 1. Summary
 
@@ -363,3 +363,31 @@ Saving happens 0.5 s after typing stops and at the latest after 4 s of continuou
 Not tested: Linux and macOS, a power failure, saving before an update is installed, and that a second start brings the open window to the front (it does exit, as it should). Quitting with Cmd+Q on macOS may skip the last save, so it can lose up to about 4 s.
 
 Left for later phases: opening and saving real files, encodings, deleting sessions, and renaming and reordering tabs.
+
+## 13. Phase 2 results
+
+Opening and saving files, encodings, line endings, languages, file watching, passing files to the open window, menus and editor settings work. Tested with the release build on Windows, 2026-12-14, with `scripts/test-files.mjs`.
+
+| Situation | Result |
+|---|---|
+| A Windows-1252 file with CRLF is edited and saved | Encoding and line endings are kept, byte for byte |
+| A character the encoding doesn't have | The program names it and offers UTF-8. The file is not touched before that |
+| The wrong encoding is chosen | A warning is shown, and saving asks first |
+| Another program changes a file | Loaded automatically if the tab has no changes, otherwise a bar asks which version to keep |
+| The change happens while the program is closed | The same question after starting |
+| A file is deleted or moved | The text stays, and the file can be saved again |
+| A second start with a file name | The file opens in the open window |
+
+Choices that differ from the plan or add to it:
+
+- Files are written in place instead of being replaced, so that permissions and links are kept. If that is interrupted, the text is still in the tab.
+- Open files are always copied into the temporary storage, also above 10 MB.
+- Files are checked every three seconds instead of using the notifications of the operating system, which don't work on all network drives.
+- Files up to 10 MB are loaded again automatically, larger ones after asking. Files over 256 MB can't be opened.
+- Sessions can be deleted, and tabs renamed and moved, which was left over from phase 1.
+
+Phase 1 had a bug that could lose text: after closing and reopening a tab, its first saves were ignored. It is fixed and has a test.
+
+Not tested: Linux and macOS, network drives, the operating system's own file dialogs (the test gives their answer), and dropping files on the window.
+
+Left for later: cut, copy and paste in the menu (the keys work), dragging tabs to another place, and updating Tauri to 2.13 or later, which replaces the web view library on Linux.

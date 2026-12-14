@@ -13,6 +13,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files. Both use `scripts/app-driver.mjs`.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
@@ -29,9 +30,18 @@ The user never has to save: everything typed is on disk within about four second
 - `src/editor/AutoSaver.ts` decides when to save. Saves carry an epoch (one per page load) and a revision, so that a late save can't replace a newer one.
 - A tab that can't be loaded has no model and is never saved, because an empty text would replace the real contents.
 
+### The user's files
+
+- `crates/documents` (no Tauri dependency) decodes and encodes files and notices changes made by others. `lossy` means that encoding the text again doesn't give the original bytes, so saving would damage the file.
+- `src-tauri/src/files.rs` has the commands. They read and write without holding the lock of the store.
+- A file is written only when the user saves it, and in place, because replacing it would lose its permissions and links. This is safe only because the contents are already in the buffer.
+- `modified` is written to the manifest before changed contents are, so that a crash can't leave them marked as unmodified. An unmodified tab is reloaded without asking when its file changes.
+- `Workspace.ts` compares the version of the Monaco model with the one that was saved, so undoing back to the saved text makes the tab unmodified.
+- Revisions of saved contents come from one counter for all tabs. A counter for each loaded tab would start again when the tab is reopened, and the backend would ignore the saves.
+
 ### Settings
 
-Settings live in one `config.json` in the app config directory, accessed only through the `load_settings` / `save_settings` commands. Don't cache them in local storage (an earlier cache shadowed the file).
+Settings live in one `config.json` in the app config directory, (or in `SCRIPTNOTEPAD_DATA_DIR`, if set), accessed only through the `load_settings` / `save_settings` commands. Don't cache them in local storage (an earlier cache shadowed the file).
 
 Adding a setting touches all of these:
 - `AppConfig` in `src-tauri/src/config.rs`: the field, `Default` and `AppConfig::error`. `#[serde(default)]` lets older config files load.

@@ -1,21 +1,42 @@
-import { Input, Modal, Select, Tabs } from "antd";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import * as dialogs from "@tauri-apps/plugin-dialog";
+import { Alert, Button, Dropdown, Input, type MenuProps, Modal, Select, Tabs } from "antd";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
-import type { SessionInfo, SessionView } from "../../editor/Backend";
-import { Workspace, type WorkspaceOptions } from "../../editor/Workspace";
-import { useTranslate } from "../../localization/Localization";
+import type { TabInfo } from "../../editor/Backend";
+import { type Question, Workspace, type WorkspaceOptions, type WorkspaceState } from "../../editor/Workspace";
+import { type LocalizeFunction, useTranslate } from "../../localization/Localization";
+import type { MenuKeys } from "../../menu/MenuItems";
 import { monaco } from "../../utilities/app/Monaco";
 import type { useNotify } from "../../utilities/app/Notify";
+import type { Settings } from "../../utilities/app/Settings";
 import type { CommonProps } from "../Types";
+import { StatusBar } from "./StatusBar";
+
+const FILE_CHECK_INTERVAL = 3000;
+
+/** The menu items that only run an action of the editor. */
+const editorActions: Partial<Record<MenuKeys, string>> = {
+    undoMenu: "undo",
+    redoMenu: "redo",
+    selectAllMenu: "editor.action.selectAll",
+    findMenu: "actions.find",
+    replaceMenu: "editor.action.startFindReplaceAction",
+    goToLineMenu: "editor.action.gotoLine",
+    commentMenu: "editor.action.commentLine",
+    formatMenu: "editor.action.formatDocument",
+    zoomInMenu: "editor.action.fontZoomIn",
+    zoomOutMenu: "editor.action.fontZoomOut",
+    zoomResetMenu: "editor.action.fontZoomReset",
+};
 
 /** The actions the menu and the window can start. */
 export type EditorHandle = {
-    newTab: () => void;
-    closeTab: () => void;
-    reopenTab: () => void;
-    newSession: () => void;
-    renameSession: () => void;
+    /** Returns `false` if the key isn't for the editor. */
+    execute: (key: MenuKeys) => boolean;
+    focus: () => void;
     /** Saves everything; rejects if something couldn't be saved. */
     save: () => Promise<void>;
     /** Saves everything and stops editing. If it fails, editing can continue. */
@@ -24,33 +45,80 @@ export type EditorHandle = {
 
 type EditorPageProps = {
     darkMode: boolean;
+    settings: Settings;
     notify: ReturnType<typeof useNotify>[1];
+    /** The list of the files used last has changed. */
+    onRecentFiles: (paths: string[]) => void;
     ref?: React.Ref<EditorHandle>;
 } & CommonProps;
 
-type NameDialog = { kind: "new" | "rename"; name: string };
+type NameDialog = { kind: "newSession" | "renameSession" | "renameTab"; name: string; tab?: string };
 
-const EditorPageComponent = ({ className, darkMode, notify, ref }: EditorPageProps) => {
+const questionTexts = (question: Question, translate: LocalizeFunction) => {
+    const { title } = question;
+    switch (question.kind) {
+        case "large":
+            return [translate("openLarge", undefined, { title }, false), translate("openAnyway")];
+        case "binary":
+            return [translate("openBinary", undefined, { title }, false), translate("openAnyway")];
+        case "changed":
+            return [translate("saveChanged", undefined, { title }, false), translate("overwrite")];
+        case "lossy":
+            return [translate("saveLossy", undefined, { title }, false), translate("saveAnyway")];
+        case "discard":
+            return [translate("discardChanges", undefined, { title }, false), translate("discard")];
+        case "unmappable": {
+            const characters = [...question.characters].join(" ");
+            const { encoding } = question;
+            return [
+                translate("saveUnmappable", undefined, { title, characters, encoding }, false),
+                translate("saveAsUtf8"),
+            ];
+        }
+    }
+};
+
+const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFiles, ref }: EditorPageProps) => {
     const { translate } = useTranslate();
     const container = React.useRef<HTMLDivElement>(null);
     const workspace = React.useRef<Workspace>(null);
-    const [session, setSession] = React.useState<SessionView>();
-    const [sessions, setSessions] = React.useState<SessionInfo[]>([]);
+    const [editor, setEditor] = React.useState<monaco.editor.IStandaloneCodeEditor>();
+    const [state, setState] = React.useState<WorkspaceState>();
     const [dialog, setDialog] = React.useState<NameDialog>();
+    const [modal, modalContext] = Modal.useModal();
+    const session = state?.session;
+    const active = session?.tabs.find(tab => tab.id === session.active);
+
+    const tabTitle = React.useCallback((tab: TabInfo) => tab.title || translate("recoveredTab"), [translate]);
 
     // The workspace is created only once, so it gets the latest callbacks through a ref.
     const options = React.useRef<WorkspaceOptions>(null);
     options.current = {
         defaultSessionName: () => translate("defaultSession"),
         newTabTitle: number => translate("newTabTitle", undefined, { number }),
-        onChange: (newSession, newSessions) => {
-            setSession(newSession);
-            setSessions(newSessions);
-        },
+        onChange: setState,
         onError: error => notify("error", error instanceof Error ? error : String(error), 0),
         onRecovery: ({ recoveredTabs }) =>
             notify("warning", translate("sessionRecovered", undefined, { count: recoveredTabs }), 0),
+        onMixedEol: tab => notify("warning", translate("mixedLineEndings", undefined, { title: tab.title }, false), 10),
+        confirm: async question => {
+            const [content, okText] = questionTexts(question, translate);
+            return await modal.confirm({ title: content, okText, cancelText: translate("cancel") });
+        },
+        choosePath: async tab => {
+            const defaultPath = tab.path ?? (tab.title.includes(".") ? tab.title : `${tabTitle(tab)}.txt`);
+            return await dialogs.save({ defaultPath });
+        },
     };
+
+    const openFiles = React.useCallback(async () => {
+        try {
+            const paths = await dialogs.open({ multiple: true });
+            workspace.current?.openFiles(paths ?? []);
+        } catch (error) {
+            options.current?.onError(error);
+        }
+    }, []);
 
     React.useEffect(() => {
         const element = container.current;
@@ -61,26 +129,54 @@ const EditorPageComponent = ({ className, darkMode, notify, ref }: EditorPagePro
         // Deferred, because React's strict mode mounts twice in development and only the second one should open the
         // session.
         const timer = setTimeout(() => {
-            const editor = monaco.editor.create(element, { model: null, automaticLayout: true });
+            const created = monaco.editor.create(element, {
+                model: null,
+                automaticLayout: true,
+                mouseWheelZoom: true,
+                // Monaco would offer to remove rare line separators, which aren't line endings for anybody else.
+                unusualLineTerminators: "off",
+            });
             const current = () => options.current as WorkspaceOptions;
-            const created = new Workspace(editor, {
+            const newWorkspace = new Workspace(created, {
                 defaultSessionName: () => current().defaultSessionName(),
                 newTabTitle: number => current().newTabTitle(number),
-                onChange: (newSession, newSessions) => current().onChange(newSession, newSessions),
+                onChange: newState => current().onChange(newState),
                 onError: error => current().onError(error),
                 onRecovery: recovery => current().onRecovery(recovery),
+                onMixedEol: tab => current().onMixedEol(tab),
+                confirm: question => current().confirm(question),
+                choosePath: tab => current().choosePath(tab),
             });
-            workspace.current = created;
-            void created.open();
+            workspace.current = newWorkspace;
+            setEditor(created);
+            void newWorkspace.open();
+            void newWorkspace.openPendingFiles();
 
             // The user may shut down the computer after moving to another program.
-            const save = () => void created.save().catch(error => current().onError(error));
+            const save = () => void newWorkspace.save().catch(error => current().onError(error));
+            const check = () => void newWorkspace.checkFiles();
             window.addEventListener("blur", save);
+            window.addEventListener("focus", check);
+            const interval = setInterval(check, FILE_CHECK_INTERVAL);
+            const listeners = [
+                listen("open-files", () => void newWorkspace.openPendingFiles()),
+                getCurrentWebview().onDragDropEvent(({ payload }) => {
+                    if (payload.type === "drop") {
+                        newWorkspace.openFiles(payload.paths);
+                    }
+                }),
+            ];
             close = () => {
                 window.removeEventListener("blur", save);
+                window.removeEventListener("focus", check);
+                clearInterval(interval);
+                for (const listener of listeners) {
+                    void listener.then(stop => stop());
+                }
                 workspace.current = null;
+                setEditor(undefined);
+                newWorkspace.dispose();
                 created.dispose();
-                editor.dispose();
             };
         });
         return () => {
@@ -93,18 +189,83 @@ const EditorPageComponent = ({ className, darkMode, notify, ref }: EditorPagePro
         monaco.editor.setTheme(darkMode ? "vs-dark" : "vs");
     }, [darkMode]);
 
+    React.useEffect(() => {
+        editor?.updateOptions({
+            // Monaco uses its default font when the option is undefined.
+            fontFamily: settings.font_family.trim() || undefined,
+            fontSize: settings.font_size,
+            tabSize: settings.tab_size,
+            insertSpaces: settings.insert_spaces,
+            wordWrap: settings.word_wrap ? "on" : "off",
+            renderWhitespace: settings.show_whitespace ? "all" : "selection",
+            minimap: { enabled: settings.minimap },
+        });
+    }, [editor, settings]);
+
+    const recent = session?.recent;
+    const recentKey = recent?.join("\n");
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the array is a new one after every change of any tab.
+    React.useEffect(() => {
+        onRecentFiles(recent ?? []);
+    }, [recentKey, onRecentFiles]);
+
+    const deleteSession = React.useCallback(async () => {
+        const confirmed = await modal.confirm({
+            title: translate("deleteSessionQuestion", undefined, { name: session?.name }, false),
+            content: translate("deleteSessionInfo", undefined, { count: session?.tabs.length }),
+            okText: translate("deleteSession"),
+            okButtonProps: { danger: true },
+            cancelText: translate("cancel"),
+        });
+        if (confirmed) {
+            await workspace.current?.deleteSession();
+        }
+    }, [modal, translate, session]);
+
+    const execute = React.useCallback(
+        (key: MenuKeys): boolean => {
+            const action = editorActions[key];
+            if (action !== undefined) {
+                editor?.focus();
+                editor?.trigger("menu", action, null);
+                return true;
+            }
+            if (key.startsWith("recent:")) {
+                workspace.current?.openFiles([key.slice("recent:".length)]);
+                return true;
+            }
+            const current = workspace.current;
+            const commands: Partial<Record<MenuKeys, () => void>> = {
+                newTabMenu: () => void current?.addTab(),
+                openMenu: () => void openFiles(),
+                saveMenu: () => void current?.saveFile(),
+                saveAsMenu: () => void current?.saveFileAs(),
+                saveAllMenu: () => void current?.saveAllFiles(),
+                reloadMenu: () => void current?.reloadFile(),
+                closeTabMenu: () => void current?.closeTab(),
+                reopenTabMenu: () => void current?.reopenTab(),
+                nextTabMenu: () => void current?.activateNeighbor(1),
+                previousTabMenu: () => void current?.activateNeighbor(-1),
+                clearRecentMenu: () => void current?.clearRecent(),
+                newSessionMenu: () => setDialog({ kind: "newSession", name: "" }),
+                renameSessionMenu: () => setDialog({ kind: "renameSession", name: session?.name ?? "" }),
+                deleteSessionMenu: () => void deleteSession(),
+            };
+            commands[key]?.();
+            return commands[key] !== undefined;
+        },
+        [editor, openFiles, deleteSession, session?.name]
+    );
+
     React.useImperativeHandle(
         ref,
         () => ({
-            newTab: () => void workspace.current?.addTab(),
-            closeTab: () => void workspace.current?.closeTab(),
-            reopenTab: () => void workspace.current?.reopenTab(),
-            newSession: () => setDialog({ kind: "new", name: "" }),
-            renameSession: () => setDialog({ kind: "rename", name: session?.name ?? "" }),
+            execute,
+            focus: () => editor?.focus(),
             save: async () => workspace.current?.save(),
             saveAndStop: async () => workspace.current?.saveAndStop(),
         }),
-        [session?.name]
+        [execute, editor]
     );
 
     const onEdit = React.useCallback((target: unknown, action: "add" | "remove") => {
@@ -121,20 +282,71 @@ const EditorPageComponent = ({ className, darkMode, notify, ref }: EditorPagePro
             return;
         }
         setDialog(undefined);
-        if (dialog.kind === "new") {
+        if (dialog.kind === "newSession") {
             void workspace.current?.createSession(name);
-        } else {
+        } else if (dialog.kind === "renameSession") {
             void workspace.current?.renameSession(name);
+        } else if (dialog.tab !== undefined) {
+            void workspace.current?.renameTab(dialog.tab, name);
         }
     }, [dialog]);
 
-    const tabs = React.useMemo(
-        () => session?.tabs.map(tab => ({ key: tab.id, label: tab.title || translate("recoveredTab") })),
-        [session, translate]
+    const tabMenu = React.useCallback(
+        (tab: TabInfo): MenuProps => {
+            const { id, path } = tab;
+            const current = () => workspace.current;
+            return {
+                items: [
+                    { key: "close", label: translate("closeTab"), onClick: () => void current()?.closeTab(id) },
+                    {
+                        key: "closeOthers",
+                        label: translate("closeOtherTabs"),
+                        onClick: () => void current()?.closeOtherTabs(id),
+                    },
+                    { type: "divider" },
+                    {
+                        key: "rename",
+                        label: translate("renameTab"),
+                        // The title of a file is its name on the disk.
+                        disabled: path !== null,
+                        onClick: () => setDialog({ kind: "renameTab", name: tab.title, tab: id }),
+                    },
+                    {
+                        key: "copyPath",
+                        label: translate("copyPath"),
+                        disabled: path === null,
+                        onClick: () => void navigator.clipboard.writeText(path ?? ""),
+                    },
+                    { type: "divider" },
+                    { key: "left", label: translate("moveLeft"), onClick: () => void current()?.moveTab(id, -1) },
+                    { key: "right", label: translate("moveRight"), onClick: () => void current()?.moveTab(id, 1) },
+                ],
+            };
+        },
+        [translate]
     );
+
+    const tabs = React.useMemo(
+        () =>
+            session?.tabs.map(tab => ({
+                key: tab.id,
+                label: (
+                    <Dropdown menu={tabMenu(tab)} trigger={["contextMenu"]}>
+                        <span className="tab-title" title={tab.path ?? undefined}>
+                            {tab.path !== null && tab.modified ? "● " : ""}
+                            {tabTitle(tab)}
+                        </span>
+                    </Dropdown>
+                ),
+            })),
+        [session, tabMenu, tabTitle]
+    );
+
+    const conflict = active && state?.conflicts.get(active.id);
 
     return (
         <div className={classNames("EditorPage", className)}>
+            {modalContext}
             <Tabs
                 type="editable-card"
                 size="small"
@@ -148,15 +360,59 @@ const EditorPageComponent = ({ className, darkMode, notify, ref }: EditorPagePro
                         className="session"
                         aria-label={translate("session")}
                         value={session?.id}
-                        options={sessions.map(({ id, name }) => ({ value: id, label: name }))}
+                        options={state?.sessions.map(({ id, name }) => ({ value: id, label: name }))}
                         onChange={id => void workspace.current?.switchSession(id)}
                     />
                 }
             />
+            {active !== undefined && conflict === "changed" && (
+                <Alert
+                    banner
+                    type="warning"
+                    title={translate("fileChanged")}
+                    action={
+                        <>
+                            <Button size="small" onClick={() => void workspace.current?.reloadFile(active.id)}>
+                                {translate("loadFromDisk")}
+                            </Button>
+                            <Button size="small" onClick={() => void workspace.current?.keepContents(active.id)}>
+                                {translate("keepThisText")}
+                            </Button>
+                        </>
+                    }
+                />
+            )}
+            {active !== undefined && conflict === "deleted" && (
+                <Alert
+                    banner
+                    type="warning"
+                    title={translate("fileDeleted")}
+                    action={
+                        <>
+                            <Button size="small" onClick={() => void workspace.current?.keepContents(active.id)}>
+                                {translate("keepTab")}
+                            </Button>
+                            <Button size="small" onClick={() => void workspace.current?.closeTab(active.id)}>
+                                {translate("closeTab")}
+                            </Button>
+                        </>
+                    }
+                />
+            )}
+            {active?.lossy && (
+                <Alert banner type="warning" title={translate("lossyFile", undefined, { encoding: active.encoding })} />
+            )}
             <div className="editor" ref={container} />
+            <StatusBar
+                editor={editor}
+                tab={active}
+                onLanguage={language => void workspace.current?.setLanguage(language)}
+                onFormat={format => void workspace.current?.setFormat(format)}
+                onReopen={encoding => void workspace.current?.reloadFile(undefined, encoding)}
+            />
             <Modal
                 open={dialog !== undefined}
-                title={translate(dialog?.kind === "rename" ? "renameSession" : "newSession")}
+                title={translate(dialog?.kind ?? "newSession")}
                 okText={translate("ok")}
                 cancelText={translate("cancel")}
                 okButtonProps={{ disabled: dialog?.name.trim().length === 0 }}
@@ -166,8 +422,8 @@ const EditorPageComponent = ({ className, darkMode, notify, ref }: EditorPagePro
             >
                 <Input
                     autoFocus
-                    aria-label={translate("sessionName")}
-                    placeholder={translate("sessionName")}
+                    aria-label={translate("name")}
+                    placeholder={translate("name")}
                     value={dialog?.name ?? ""}
                     onChange={e => setDialog(value => value && { ...value, name: e.target.value })}
                     onPressEnter={onDialogOk}
@@ -191,6 +447,9 @@ const EditorPage = styled(EditorPageComponent)`
     }
     .session {
         min-width: 120px;
+        margin-left: 8px;
+    }
+    .ant-alert-actions .ant-btn {
         margin-left: 8px;
     }
 `;

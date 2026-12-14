@@ -17,6 +17,20 @@ pub struct AppConfig {
     save_window_state: bool,
     /// A value indicating whether to use dark mode with the application.
     dark_mode: bool,
+    /// The font of the editor as a CSS font family; empty for the default one.
+    font_family: String,
+    /// The font size of the editor in pixels.
+    font_size: u32,
+    /// The width of a tab character and one step of indentation in spaces.
+    tab_size: u32,
+    /// Whether to indent with spaces. A file that is already indented keeps its own style.
+    insert_spaces: bool,
+    /// Whether to wrap long lines in the editor.
+    word_wrap: bool,
+    /// Whether to show spaces and tabs in the editor.
+    show_whitespace: bool,
+    /// Whether to show a small picture of the whole text beside the editor.
+    minimap: bool,
     /// A value indicating whether a load error occurred.
     error: bool,
     /// An error message if one occurred.
@@ -32,6 +46,13 @@ impl ::std::default::Default for AppConfig {
             error: false,
             error_message: "".to_string(),
             dark_mode: false,
+            font_family: String::new(),
+            font_size: 14,
+            tab_size: 4,
+            insert_spaces: true,
+            word_wrap: false,
+            show_whitespace: false,
+            minimap: true,
         }
     }
 }
@@ -49,9 +70,7 @@ impl AppConfig {
         Self {
             error_message: format!("{}: '{}'", emsg, cfg_path),
             error: true,
-            locale: "en".to_string(),
-            save_window_state: true,
-            dark_mode: false,
+            ..Self::default()
         }
     }
 }
@@ -111,7 +130,12 @@ pub async fn set_app_config(cfg_path: &str, mut config: AppConfig) -> bool {
 /// # Returns
 /// The application config path
 pub async fn get_config_path(app_handle: &tauri::AppHandle) -> String {
-    let binding = match app_handle.path().app_config_dir() {
+    // Tests and portable use keep everything in one folder.
+    let directory = match std::env::var_os(crate::session::DATA_DIR_VARIABLE) {
+        Some(path) => Ok(PathBuf::from(path)),
+        None => app_handle.path().app_config_dir(),
+    };
+    let binding = match directory {
         Ok(mut v) => {
             if !v.exists() {
                 // A failure surfaces later when the config file is read or written.

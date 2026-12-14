@@ -15,7 +15,10 @@ crate-type = ["lib", "cdylib", "staticlib"]
 tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
+notepad_documents = { path = "../crates/documents" }
 notepad_storage = { path = "../crates/storage" }
+dunce = "1"
+tauri-plugin-dialog = "2"
 uuid = { version = "1", features = ["serde"] }
 tauri = { version = "2.12.7", features = [] }
 tauri-plugin-shell = "2.6.0"

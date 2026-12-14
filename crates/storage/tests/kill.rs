@@ -27,7 +27,9 @@ fn writer() {
     for revision in start..=u64::MAX {
         let character = b'a' + u8::try_from(revision % 26).unwrap();
         let text = vec![character; LENGTH];
-        store.save_buffer(id, epoch, revision, &text).unwrap();
+        store
+            .save_buffer(id, epoch, revision, false, &text)
+            .unwrap();
         store.set_view_state(id, revision.into()).unwrap();
         let extra = store.add_tab("extra".into()).unwrap().id;
         store.close_tab(extra).unwrap();

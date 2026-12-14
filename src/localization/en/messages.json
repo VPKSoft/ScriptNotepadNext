@@ -2,5 +2,17 @@
     "updateCheckFailed": "Update check failed with message '{{error}}'.",
     "sessionRecovered": "The list of tabs was incomplete and has been repaired. Recovered tabs: {{count}}.",
     "closeSaveFailed": "The latest changes could not be saved",
-    "closeSaveFailedInfo": "If you close the window now, they are lost. Reason: {{error}}"
+    "closeSaveFailedInfo": "If you close the window now, they are lost. Reason: {{error}}",
+    "openLarge": "{{title}} is larger than 50 MB. Opening it can take a long time.",
+    "openBinary": "{{title}} doesn't look like a text file. Saving it may damage it.",
+    "saveChanged": "Another program has changed {{title}} on the disk. Do you want to replace its version with yours?",
+    "saveLossy": "{{title}} has parts that aren't valid in its encoding. Saving damages them. Open the file again with another encoding to avoid this.",
+    "saveUnmappable": "These characters in {{title}} can't be saved in the encoding {{encoding}}: {{characters}}",
+    "discardChanges": "Your changes to {{title}} are replaced by the version on the disk.",
+    "mixedLineEndings": "{{title}} has several kinds of line endings. Saving makes them all the same.",
+    "fileChanged": "Another program has changed this file.",
+    "fileDeleted": "This file is no longer on the disk. The text is still here.",
+    "lossyFile": "Parts of this file aren't valid in the encoding {{encoding}}. Choose another encoding before saving.",
+    "deleteSessionQuestion": "Delete the session {{name}}?",
+    "deleteSessionInfo": "It has {{count}} tabs. Text that hasn't been saved into a file is deleted permanently. Files on the disk aren't deleted."
 }

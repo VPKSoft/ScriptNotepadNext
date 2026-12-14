@@ -1,0 +1,14 @@
+[package]
+name = "notepad_documents"
+version = "0.1.0"
+description = "Reads and writes the user's text files without changing anything else in them"
+edition = "2021"
+rust-version = "1.89"
+
+[dependencies]
+chardetng = "1"
+encoding_rs = "0.8"
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"

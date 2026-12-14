@@ -32,3 +32,9 @@ TODO: Make dynamic!
 		}
 		#top { top: 0; }
 		#bottom { bottom: 0; }
+
+/* The list of encodings can be higher than the window. */
+.EncodingList .ant-dropdown-menu {
+  max-height: 50vh;
+  overflow-y: auto;
+}

@@ -2,5 +2,17 @@
     "updateCheckFailed": "Päivitysten tarkistus epäonnistui: {{error}}.",
     "sessionRecovered": "Välilehtien luettelo oli puutteellinen ja se on korjattu. Palautettuja välilehtiä: {{count}}.",
     "closeSaveFailed": "Viimeisimpiä muutoksia ei voitu tallentaa",
-    "closeSaveFailedInfo": "Jos suljet ikkunan nyt, ne menetetään. Syy: {{error}}"
+    "closeSaveFailedInfo": "Jos suljet ikkunan nyt, ne menetetään. Syy: {{error}}",
+    "openLarge": "{{title}} on yli 50 Mt. Avaaminen voi kestää kauan.",
+    "openBinary": "{{title}} ei näytä tekstitiedostolta. Sen tallentaminen voi vahingoittaa sitä.",
+    "saveChanged": "Toinen ohjelma on muuttanut tiedostoa {{title}} levyllä. Haluatko korvata sen version omallasi?",
+    "saveLossy": "Tiedostossa {{title}} on osia, jotka eivät kelpaa sen merkistöön. Tallentaminen vahingoittaa niitä. Voit välttää tämän avaamalla tiedoston uudelleen toisella merkistöllä.",
+    "saveUnmappable": "Näitä tiedoston {{title}} merkkejä ei voi tallentaa merkistöllä {{encoding}}: {{characters}}",
+    "discardChanges": "Muutoksesi tiedostoon {{title}} korvataan levyllä olevalla versiolla.",
+    "mixedLineEndings": "Tiedostossa {{title}} on erilaisia rivinvaihtoja. Tallentaminen muuttaa ne kaikki samanlaisiksi.",
+    "fileChanged": "Toinen ohjelma on muuttanut tätä tiedostoa.",
+    "fileDeleted": "Tämä tiedosto ei ole enää levyllä. Teksti on yhä tässä.",
+    "lossyFile": "Osa tiedostosta ei kelpaa merkistöön {{encoding}}. Valitse toinen merkistö ennen tallentamista.",
+    "deleteSessionQuestion": "Poistetaanko istunto {{name}}?",
+    "deleteSessionInfo": "Siinä on {{count}} välilehteä. Teksti, jota ei ole tallennettu tiedostoon, poistetaan pysyvästi. Levyllä olevia tiedostoja ei poisteta."
 }

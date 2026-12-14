@@ -24,4 +24,4 @@ mod store;
 
 pub use error::{Error, Result};
 pub use manifest::{ClosedDocument, Document};
-pub use store::{Recovery, SessionInfo, SessionView, Store};
+pub use store::{FileVersion, Recovery, Revision, SessionInfo, SessionView, Store, StoredText};

@@ -1,5 +1,13 @@
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
-import { faBars, faDoorOpen, faGear, faInfo } from "@fortawesome/free-solid-svg-icons";
+import {
+    faBars,
+    faDoorOpen,
+    faFloppyDisk,
+    faFolderOpen,
+    faGear,
+    faInfo,
+    faPlus,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as React from "react";
 import type { LocalizeFunction } from "../localization/Localization";
@@ -23,6 +31,25 @@ export const appToolbarItems = (
     }
 
     result.push(
+        {
+            icon: <FontAwesomeIcon icon={faPlus as IconProp} />,
+            title: localize?.("newTab") ?? "New tab",
+            tooltipTitle: localize?.("newTab") ?? "New tab",
+            clickActionObject: "newTabMenu",
+        },
+        {
+            icon: <FontAwesomeIcon icon={faFolderOpen as IconProp} />,
+            title: localize?.("open") ?? "Open…",
+            tooltipTitle: localize?.("open") ?? "Open…",
+            clickActionObject: "openMenu",
+        },
+        {
+            icon: <FontAwesomeIcon icon={faFloppyDisk as IconProp} />,
+            title: localize?.("save") ?? "Save",
+            tooltipTitle: localize?.("save") ?? "Save",
+            clickActionObject: "saveMenu",
+        },
+        "|",
         {
             icon: <FontAwesomeIcon icon={faGear as IconProp} />,
             title: localize?.("preferences") ?? "Preferences",

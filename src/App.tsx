@@ -27,6 +27,21 @@ type AppProps = CommonProps;
 const osType = type();
 const mobile = osType === "ios" || osType === "android";
 
+/** The shortcuts that work everywhere in the window. Monaco handles those that need the focus in the editor. */
+const shortcuts: Record<string, MenuKeys | undefined> = {
+    "Ctrl+N": "newTabMenu",
+    "Ctrl+O": "openMenu",
+    "Ctrl+S": "saveMenu",
+    "Ctrl+Shift+S": "saveAsMenu",
+    "Ctrl+W": "closeTabMenu",
+    "Ctrl+Shift+T": "reopenTabMenu",
+    "Ctrl+TAB": "nextTabMenu",
+    "Ctrl+Shift+TAB": "previousTabMenu",
+    "Ctrl+F": "findMenu",
+    "Ctrl+H": "replaceMenu",
+    "Ctrl+G": "goToLineMenu",
+};
+
 /**
  * Renders the main application component.
  *
@@ -38,6 +53,7 @@ const App = ({ className }: AppProps) => {
     const [notificationContext, notification] = useNotify();
     const [modal, modalContext] = Modal.useModal();
     const editor = React.useRef<EditorHandle>(null);
+    const [recentFiles, setRecentFiles] = React.useState<string[]>([]);
 
     // The feasibility test of phase 0 replaces the editor when scripts/run-feasibility.mjs starts the application.
     const [testing, setTesting] = React.useState<boolean>();
@@ -114,20 +130,21 @@ const App = ({ className }: AppProps) => {
 
     React.useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            const key = event.key.toLowerCase();
             const control = (event.ctrlKey || event.metaKey) && !event.altKey;
-            // Reloading the page would skip the latest changes.
-            const reload = key === "f5" || (control && key === "r");
-            const actions: Record<string, (() => void) | undefined> = {
-                n: () => editor.current?.newTab(),
-                w: () => editor.current?.closeTab(),
-                T: () => editor.current?.reopenTab(),
-            };
-            const action = control ? actions[event.shiftKey ? key.toUpperCase() : key] : undefined;
-            if (action !== undefined || (reload && import.meta.env.PROD)) {
-                event.preventDefault();
-                event.stopPropagation();
-                action?.();
+            const name = `${control ? "Ctrl+" : ""}${event.shiftKey ? "Shift+" : ""}${event.key.toUpperCase()}`;
+            const command = shortcuts[name];
+            // Reloading the page would skip the latest changes, and printing isn't supported yet.
+            const unwanted =
+                import.meta.env.PROD && ["F5", "Ctrl+F5", "Ctrl+R", "Ctrl+Shift+R", "Ctrl+P"].includes(name);
+            if (command === undefined && !unwanted) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            // A dialog must be answered first.
+            const dialogs = [...document.querySelectorAll(".ant-modal-wrap")];
+            if (command !== undefined && !dialogs.some(dialog => dialog.getClientRects().length > 0)) {
+                editor.current?.execute(command);
             }
         };
         // In the capture phase, so that the editor doesn't handle the key first.
@@ -140,34 +157,22 @@ const App = ({ className }: AppProps) => {
     }, []);
 
     const menuItems = React.useMemo(() => {
-        return appMenuItems(translate);
-    }, [translate]);
+        const view = settings ?? { word_wrap: false, show_whitespace: false, minimap: false };
+        return appMenuItems(translate, recentFiles, view);
+    }, [translate, recentFiles, settings]);
 
-    const onMenuItemClick = React.useCallback((key: unknown) => {
+    const toggleSetting = (name: "word_wrap" | "show_whitespace" | "minimap") => {
+        if (settings !== null) {
+            void updateSettings({ ...settings, [name]: !settings[name] });
+            editor.current?.focus();
+        }
+    };
+
+    const onMenuItemClick = (key: unknown) => {
         const keyValue = key as MenuKeys;
         switch (keyValue) {
             case "exitMenu": {
                 void getCurrentWindow().close();
-                break;
-            }
-            case "newTabMenu": {
-                editor.current?.newTab();
-                break;
-            }
-            case "closeTabMenu": {
-                editor.current?.closeTab();
-                break;
-            }
-            case "reopenTabMenu": {
-                editor.current?.reopenTab();
-                break;
-            }
-            case "newSessionMenu": {
-                editor.current?.newSession();
-                break;
-            }
-            case "renameSessionMenu": {
-                editor.current?.renameSession();
                 break;
             }
             case "aboutMenu": {
@@ -182,11 +187,24 @@ const App = ({ className }: AppProps) => {
                 setDrawerVisible(f => !f);
                 break;
             }
+            case "wordWrapMenu": {
+                toggleSetting("word_wrap");
+                break;
+            }
+            case "whitespaceMenu": {
+                toggleSetting("show_whitespace");
+                break;
+            }
+            case "minimapMenu": {
+                toggleSetting("minimap");
+                break;
+            }
             default: {
+                editor.current?.execute(keyValue);
                 break;
             }
         }
-    }, []);
+    };
 
     const onPreferencesClose = React.useCallback(() => {
         setPreferencesVisible(false);
@@ -256,7 +274,9 @@ const App = ({ className }: AppProps) => {
                     <EditorPage //
                         ref={editor}
                         darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                        settings={settings}
                         notify={notification}
+                        onRecentFiles={setRecentFiles}
                     />
                 )}
             </div>

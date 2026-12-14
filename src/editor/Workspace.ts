@@ -1,6 +1,15 @@
 import { monaco } from "../utilities/app/Monaco";
 import { AutoSaver } from "./AutoSaver";
-import { backend, type Recovery, type SessionInfo, type SessionView, type TabInfo } from "./Backend";
+import {
+    backend,
+    type Format,
+    type Recovery,
+    type SaveOptions,
+    type SessionInfo,
+    type SessionView,
+    type TabInfo,
+} from "./Backend";
+import { languageOf, PLAIN_TEXT } from "./Languages";
 
 const SAVE_DELAY = 500;
 /** Getting the text of a large document blocks the user interface, so do it less often. */
@@ -8,15 +17,47 @@ const LARGE_SAVE_DELAY = 3000;
 const LARGE_LENGTH = 10_000_000;
 const MAX_SAVE_WAIT = 4000;
 const RETRY_DELAY = 5000;
+/** A larger file isn't loaded again without asking when another program changes it, e.g. a growing log. */
+const MAX_AUTOMATIC_RELOAD = 10_000_000;
+const REMEMBERED_REVISIONS = 100;
 
-type LoadedTab = { model: monaco.editor.ITextModel; saver: AutoSaver; dispose: () => void };
+type LoadedTab = {
+    model: monaco.editor.ITextModel;
+    saver: AutoSaver;
+    /** The version of the model when it was loaded. */
+    firstVersion: number;
+    /** The version of the model that is the same as the file; `undefined` if no version is known to be. */
+    fileVersion: number | undefined;
+    /** The version of the model in the latest saved revisions. */
+    versions: Map<number, number>;
+    dispose: () => void;
+};
+
+/** Another program has changed or deleted the file of a tab. */
+export type Conflict = "changed" | "deleted";
+
+/** The state for the user interface. */
+export type WorkspaceState = {
+    session: SessionView;
+    sessions: SessionInfo[];
+    /** By the id of the tab. */
+    conflicts: ReadonlyMap<string, Conflict>;
+};
+
+export type Question =
+    | { kind: "large" | "binary" | "changed" | "lossy" | "discard"; title: string }
+    | { kind: "unmappable"; title: string; characters: string; encoding: string };
 
 export type WorkspaceOptions = {
     defaultSessionName: () => string;
     newTabTitle: (number: number) => string;
-    onChange: (session: SessionView, sessions: SessionInfo[]) => void;
+    onChange: (state: WorkspaceState) => void;
     onError: (error: unknown) => void;
     onRecovery: (recovery: Recovery) => void;
+    onMixedEol: (tab: TabInfo) => void;
+    confirm: (question: Question) => Promise<boolean>;
+    /** Asks where to save a tab. */
+    choosePath: (tab: TabInfo) => Promise<string | null>;
 };
 
 /**
@@ -29,12 +70,18 @@ export class Workspace {
     private session: SessionView | undefined;
     private sessions: SessionInfo[] = [];
     private epoch = 0;
+    /** Shared by all tabs, so that it also grows when a tab is closed and opened again. */
+    private revision = 0;
     private shown: string | undefined;
     private saveFailed = false;
+    private checking = false;
     private disposed = false;
     private queue: Promise<unknown> = Promise.resolve();
     private readonly loaded = new Map<string, LoadedTab>();
     private readonly savedViewStates = new Map<string, string>();
+    private readonly conflicts = new Map<string, Conflict>();
+    /** The tabs whose file has been deleted, and the user wants to keep the tab. */
+    private readonly keptDeleted = new Set<string>();
     private readonly editor: monaco.editor.IStandaloneCodeEditor;
     private readonly options: WorkspaceOptions;
 
@@ -52,6 +99,8 @@ export class Workspace {
         });
     }
 
+    // ----- Tabs -----
+
     addTab() {
         return this.enqueue(async () => {
             await this.saveViewState();
@@ -63,12 +112,21 @@ export class Workspace {
     activateTab(id: string) {
         return this.enqueue(async () => {
             // The tab may have been closed by an earlier operation.
-            if (id === this.session?.active || !this.session?.tabs.some(tab => tab.id === id)) {
-                return;
+            if (id !== this.session?.active && this.find(id) !== undefined) {
+                await this.activate(id);
             }
-            await this.saveViewState();
-            this.update(await backend.activateTab(id));
-            await this.show();
+        });
+    }
+
+    /** Activates the next tab, or the previous one if the step is -1. */
+    activateNeighbor(step: 1 | -1) {
+        return this.enqueue(async () => {
+            const tabs = this.session?.tabs ?? [];
+            const index = tabs.findIndex(tab => tab.id === this.session?.active);
+            const next = tabs[(index + step + tabs.length) % tabs.length];
+            if (next !== undefined && tabs.length > 1) {
+                await this.activate(next.id);
+            }
         });
     }
 
@@ -76,23 +134,19 @@ export class Workspace {
     closeTab(id?: string) {
         return this.enqueue(async () => {
             // The active tab is known only after the operations started earlier have ended.
-            const closing = id ?? this.session?.active;
-            if (typeof closing !== "string" || !this.session?.tabs.some(tab => tab.id === closing)) {
-                return;
+            const tab = this.find(id ?? this.session?.active);
+            if (tab !== undefined) {
+                await this.close(tab.id);
             }
-            await this.saveViewState();
-            if (closing === this.shown) {
-                this.hide();
-            }
-            try {
-                await this.loaded.get(closing)?.saver.flush();
-                this.update(await backend.closeTab(closing));
-                this.unload(closing);
-                if (this.session.tabs.length === 0) {
-                    this.update(await backend.addTab(this.unusedTitle()));
+        });
+    }
+
+    closeOtherTabs(id: string) {
+        return this.enqueue(async () => {
+            for (const tab of this.session?.tabs ?? []) {
+                if (tab.id !== id) {
+                    await this.close(tab.id);
                 }
-            } finally {
-                await this.show();
             }
         });
     }
@@ -109,25 +163,181 @@ export class Workspace {
         });
     }
 
-    switchSession(id: string) {
-        return this.changeSession(async () => {
-            const [session, recovery] = await backend.switchSession(id);
-            this.report(recovery);
+    renameTab(id: string, title: string) {
+        return this.change(() => backend.renameTab(id, title));
+    }
+
+    moveTab(id: string, step: 1 | -1) {
+        return this.change(() => {
+            const index = this.session?.tabs.findIndex(tab => tab.id === id) ?? 0;
+            return backend.moveTab(id, Math.max(0, index + step));
+        });
+    }
+
+    /** Changes the language of the active tab. */
+    setLanguage(language: string) {
+        return this.change(async tab => {
+            const session = await backend.setLanguage(tab.id, language);
+            const model = this.loaded.get(tab.id)?.model;
+            if (model !== undefined) {
+                monaco.editor.setModelLanguage(model, language);
+            }
             return session;
         });
     }
 
+    /** Changes how the active tab is saved the next time. */
+    setFormat(change: Partial<Format>) {
+        return this.change(tab => this.changeFormat(tab, change));
+    }
+
+    // ----- Files -----
+
+    openFiles(paths: string[]) {
+        for (const path of paths) {
+            // Each one is an operation of its own, so that a failure doesn't stop the others.
+            void this.enqueue(() => this.openFile(path));
+        }
+    }
+
+    /** Opens the files given on the command line. */
+    async openPendingFiles() {
+        try {
+            this.openFiles(await backend.takePendingFiles());
+        } catch (error) {
+            this.options.onError(error);
+        }
+    }
+
+    /** Saves the active tab into its file. Asks for the file if there isn't one. */
+    saveFile() {
+        return this.enqueue(async () => {
+            const tab = this.find(this.session?.active);
+            if (tab !== undefined) {
+                await this.writeFile(tab);
+            }
+        });
+    }
+
+    saveFileAs() {
+        return this.enqueue(async () => {
+            const tab = this.find(this.session?.active);
+            const path = tab && (await this.options.choosePath(tab));
+            if (tab !== undefined && typeof path === "string") {
+                await this.writeFile(tab, { path });
+            }
+        });
+    }
+
+    /** Saves all tabs that differ from their files. */
+    saveAllFiles() {
+        return this.enqueue(async () => {
+            for (const { id } of this.session?.tabs ?? []) {
+                const tab = this.find(id);
+                if (tab !== undefined && tab.path !== null && this.isModified(tab)) {
+                    await this.writeFile(tab);
+                }
+            }
+        });
+    }
+
+    /** Replaces the contents of a tab, by default the active one, with those of its file. */
+    reloadFile(id?: string, encoding?: string) {
+        return this.enqueue(async () => {
+            const tab = this.find(id ?? this.session?.active);
+            if (tab === undefined || tab.path === null) {
+                return;
+            }
+            // When the file has changed, the user has already chosen between the two versions.
+            const asked = this.conflicts.get(tab.id) === "changed";
+            if (!asked && this.isModified(tab)) {
+                if (!(await this.confirm({ kind: "discard", title: tab.title }))) {
+                    return;
+                }
+            }
+            if (await this.reload(tab, encoding)) {
+                this.options.onMixedEol(tab);
+            }
+            this.editor.focus();
+        });
+    }
+
+    /** Keeps the contents of a tab although its file has changed. */
+    keepContents(id: string) {
+        return this.enqueue(async () => {
+            const session = await backend.keepFile(id);
+            this.markModified(id);
+            if (this.conflicts.get(id) === "deleted") {
+                this.keptDeleted.add(id);
+            }
+            this.conflicts.delete(id);
+            this.update(session);
+            this.editor.focus();
+        });
+    }
+
+    /** Finds out whether other programs have changed the files, and loads the changes if nothing is lost by that. */
+    async checkFiles() {
+        if (this.checking || this.disposed) {
+            return;
+        }
+        this.checking = true;
+        try {
+            // This doesn't go through the queue, so that a slow disk doesn't delay anything. The result may
+            // therefore be out of date, and it is only used to find out whether there is something to do.
+            const changes = await backend.checkFiles();
+            if (changes.length > 0 || this.conflicts.size > 0 || this.keptDeleted.size > 0) {
+                await this.enqueue(() => this.handleFileChanges());
+            }
+        } catch {
+            // Not worth a message, because the next check comes soon.
+        } finally {
+            this.checking = false;
+        }
+    }
+
+    clearRecent() {
+        return this.change(() => backend.clearRecent());
+    }
+
+    // ----- Sessions -----
+
+    switchSession(id: string) {
+        return this.enqueue(() => this.changeSession(() => this.openSession(id)));
+    }
+
     createSession(name: string) {
-        return this.changeSession(() => backend.createSession(name));
+        return this.enqueue(() => this.changeSession(() => backend.createSession(name)));
     }
 
     renameSession(name: string) {
         return this.enqueue(async () => {
-            this.session = await backend.renameSession(name);
+            const session = await backend.renameSession(name);
+            this.sessions = await backend.listSessions();
+            this.update(session);
+        });
+    }
+
+    /** Deletes the open session and opens another one. */
+    deleteSession() {
+        return this.enqueue(async () => {
+            const deleted = this.session?.id;
+            if (deleted === undefined) {
+                return;
+            }
+            const other = this.sessions.find(session => session.id !== deleted);
+            await this.changeSession(() =>
+                other === undefined
+                    ? backend.createSession(this.options.defaultSessionName())
+                    : this.openSession(other.id)
+            );
+            await backend.deleteSession(deleted);
             this.sessions = await backend.listSessions();
             this.notify();
         });
     }
+
+    // ----- Saving the contents of the tabs -----
 
     /** Saves everything that is pending. Rejects if something couldn't be saved. */
     async save() {
@@ -165,6 +375,12 @@ export class Workspace {
 
     // ----- Operations -----
 
+    private async confirm(question: Question) {
+        const confirmed = await this.options.confirm(question);
+        this.editor.focus();
+        return confirmed;
+    }
+
     /** Returns whether the operation succeeded. */
     private enqueue(operation: () => Promise<void>): Promise<boolean> {
         const result = this.queue.then(async () => {
@@ -183,38 +399,66 @@ export class Workspace {
         return result;
     }
 
-    private changeSession(open: () => Promise<SessionView>) {
+    /** Runs an operation that gets the active tab and returns the new state of the session. */
+    private change(operation: (active: TabInfo) => Promise<SessionView>) {
         return this.enqueue(async () => {
-            await this.saveViewState();
-            this.hide();
-            try {
-                await this.save();
-                const session = await open();
-                this.unloadAll();
-                await this.start(session);
-            } catch (error) {
-                await this.show();
-                throw error;
+            const active = this.find(this.session?.active);
+            if (active !== undefined) {
+                this.update(await operation(active));
+                this.editor.focus();
             }
         });
+    }
+
+    private async activate(id: string) {
+        await this.saveViewState();
+        this.update(await backend.activateTab(id));
+        await this.show();
+    }
+
+    private async close(id: string) {
+        await this.saveViewState();
+        if (id === this.shown) {
+            this.hide();
+        }
+        try {
+            await this.loaded.get(id)?.saver.flush();
+            const session = await backend.closeTab(id);
+            this.unload(id);
+            this.update(session);
+            if (session.tabs.length === 0) {
+                this.update(await backend.addTab(this.unusedTitle()));
+            }
+        } finally {
+            await this.show();
+        }
+    }
+
+    private async changeSession(open: () => Promise<SessionView>) {
+        await this.saveViewState();
+        this.hide();
+        try {
+            await this.save();
+            const session = await open();
+            this.unloadAll();
+            await this.start(session);
+        } catch (error) {
+            await this.show();
+            throw error;
+        }
+    }
+
+    private async openSession(id: string) {
+        const [session, recovery] = await backend.switchSession(id);
+        this.report(recovery);
+        return session;
     }
 
     private async start(session: SessionView) {
         this.session = session;
         this.sessions = await backend.listSessions();
-        this.update(session.tabs.length > 0 ? session : await backend.addTab(this.titleFor(session)));
+        this.update(session.tabs.length > 0 ? session : await backend.addTab(this.unusedTitle()));
         await this.show();
-    }
-
-    private update(session: SessionView) {
-        this.session = session;
-        this.notify();
-    }
-
-    private notify() {
-        if (this.session !== undefined) {
-            this.options.onChange(this.session, this.sessions);
-        }
     }
 
     private report(recovery: Recovery) {
@@ -224,16 +468,192 @@ export class Workspace {
     }
 
     private unusedTitle() {
-        return this.session === undefined ? this.options.newTabTitle(1) : this.titleFor(this.session);
-    }
-
-    private titleFor(session: SessionView) {
-        const used = new Set(session.tabs.map(tab => tab.title));
+        const used = new Set(this.session?.tabs.map(tab => tab.title));
         let number = 1;
         while (used.has(this.options.newTabTitle(number))) {
             number++;
         }
         return this.options.newTabTitle(number);
+    }
+
+    // ----- State -----
+
+    private update(session: SessionView) {
+        // The backend learns about typing only when the text is saved.
+        for (const tab of session.tabs) {
+            tab.modified = this.isModified(tab);
+        }
+        this.session = session;
+        this.notify();
+    }
+
+    private notify() {
+        if (this.session !== undefined) {
+            // React must not see the later changes to the same objects.
+            const session = { ...this.session, tabs: this.session.tabs.map(tab => ({ ...tab })) };
+            this.options.onChange({ session, sessions: this.sessions, conflicts: new Map(this.conflicts) });
+        }
+    }
+
+    private find(id: string | null | undefined) {
+        return this.session?.tabs.find(tab => tab.id === id);
+    }
+
+    private isModified(tab: TabInfo) {
+        const loaded = this.loaded.get(tab.id);
+        if (tab.path === null || loaded === undefined) {
+            return tab.modified;
+        }
+        return loaded.fileVersion !== loaded.model.getAlternativeVersionId();
+    }
+
+    private markModified(id: string) {
+        const loaded = this.loaded.get(id);
+        if (loaded !== undefined) {
+            loaded.fileVersion = undefined;
+        }
+    }
+
+    // ----- Files -----
+
+    private async openFile(path: string) {
+        await this.saveViewState();
+        const previous = this.find(this.session?.active);
+        const language = languageOf(path, monaco.languages.getLanguages());
+        let result = await backend.openFile(path, language, false);
+        if (result.kind !== "opened") {
+            if (!(await this.confirm({ kind: result.kind, title: path }))) {
+                return;
+            }
+            result = await backend.openFile(path, language, true);
+        }
+        if (result.kind !== "opened") {
+            return;
+        }
+        this.update(result.session);
+        await this.show();
+        const opened = this.find(this.session?.active);
+        if (result.mixedEol && opened !== undefined) {
+            this.options.onMixedEol(opened);
+        }
+        // The file takes the place of an unused tab.
+        const unused = previous?.path === null && this.loaded.get(previous.id)?.model.getValueLength() === 0;
+        if (previous !== undefined && unused) {
+            await this.close(previous.id);
+        }
+    }
+
+    /** Returns whether the file was saved. */
+    private async writeFile(tab: TabInfo, change: Partial<SaveOptions> = {}): Promise<boolean> {
+        const path = change.path ?? (tab.path === null ? await this.options.choosePath(tab) : undefined);
+        if (path === null) {
+            return false;
+        }
+        // A new name can tell the language, but doesn't replace the user's choice with plain text.
+        const named = path === undefined ? PLAIN_TEXT : languageOf(path, monaco.languages.getLanguages());
+        const language = named === PLAIN_TEXT ? tab.language : named;
+
+        const loaded = this.loaded.get(tab.id);
+        await loaded?.saver.flush();
+        const options = { overwrite: false, allowLossy: false, ...change, path, language };
+        const result = await backend.saveFile(tab.id, options);
+        switch (result.kind) {
+            case "saved": {
+                if (loaded !== undefined) {
+                    // The text may have changed while the file was being written. A revision that isn't known was
+                    // saved before this tab was loaded.
+                    loaded.fileVersion = loaded.versions.get(result.revision ?? 0) ?? loaded.firstVersion;
+                    monaco.editor.setModelLanguage(loaded.model, language);
+                }
+                this.conflicts.delete(tab.id);
+                this.keptDeleted.delete(tab.id);
+                this.update(result.session);
+                return true;
+            }
+            case "changed": {
+                const overwrite = await this.confirm({ kind: "changed", title: tab.title });
+                return overwrite && (await this.writeFile(tab, { ...change, path, overwrite }));
+            }
+            case "lossy": {
+                const allowLossy = await this.confirm({ kind: "lossy", title: tab.title });
+                return allowLossy && (await this.writeFile(tab, { ...change, path, allowLossy }));
+            }
+            case "unmappable": {
+                const { characters } = result;
+                const { title, encoding } = tab;
+                if (!(await this.confirm({ kind: "unmappable", title, characters, encoding }))) {
+                    return false;
+                }
+                this.update(await this.changeFormat(tab, { encoding: "UTF-8", bom: false }));
+                return await this.writeFile(tab, { ...change, path });
+            }
+        }
+    }
+
+    private async changeFormat(tab: TabInfo, change: Partial<Format>) {
+        const format = { encoding: tab.encoding, bom: tab.bom, eol: tab.eol, ...change };
+        const session = await backend.setFormat(tab.id, format);
+        const changed = format.encoding !== tab.encoding || format.bom !== tab.bom || format.eol !== tab.eol;
+        if (changed && tab.path !== null) {
+            this.markModified(tab.id);
+        }
+        return session;
+    }
+
+    /** Returns whether the file has several kinds of line endings. */
+    private async reload(tab: TabInfo, encoding?: string): Promise<boolean> {
+        const loaded = this.loaded.get(tab.id);
+        // Text typed after the file has been read would be lost.
+        this.editor.updateOptions({ readOnly: true });
+        try {
+            await loaded?.saver.flush();
+            const { session, mixedEol } = await backend.reloadFile(tab.id, encoding);
+            if (loaded !== undefined) {
+                this.replaceText(tab.id, loaded.model, await backend.loadBuffer(tab.id));
+                loaded.fileVersion = loaded.model.getAlternativeVersionId();
+            }
+            this.conflicts.delete(tab.id);
+            this.keptDeleted.delete(tab.id);
+            this.update(session);
+            return mixedEol;
+        } finally {
+            this.editor.updateOptions({ readOnly: false });
+        }
+    }
+
+    private async handleFileChanges() {
+        const changes = new Map((await backend.checkFiles()).map(({ id, changedSize }) => [id, changedSize]));
+        const before = JSON.stringify([...this.conflicts]);
+        for (const id of [...this.conflicts.keys(), ...this.keptDeleted]) {
+            if (changes.get(id) !== null) {
+                this.conflicts.delete(id);
+                this.keptDeleted.delete(id);
+            }
+        }
+        for (const [id, size] of changes) {
+            const tab = this.find(id);
+            if (tab === undefined) {
+                continue;
+            }
+            if (size === null) {
+                if (!this.keptDeleted.has(id)) {
+                    this.conflicts.set(id, "deleted");
+                }
+                continue;
+            }
+            if (!this.isModified(tab) && size <= MAX_AUTOMATIC_RELOAD) {
+                try {
+                    await this.reload(tab);
+                    continue;
+                } catch {
+                    // The other program may still be writing. The next check tries again.
+                }
+            }
+            this.conflicts.set(id, "changed");
+        }
+        if (JSON.stringify([...this.conflicts]) !== before) {
+            this.notify();
+        }
     }
 
     // ----- The editor -----
@@ -245,7 +665,7 @@ export class Workspace {
 
     /** Shows the active tab, loading it if needed. */
     private async show() {
-        const tab = this.session?.tabs.find(item => item.id === this.session?.active);
+        const tab = this.find(this.session?.active);
         if (tab === undefined || tab.id === this.shown) {
             return;
         }
@@ -273,7 +693,7 @@ export class Workspace {
         }
         await backend.setViewState(id, state);
         this.savedViewStates.set(id, json);
-        const tab = this.session?.tabs.find(item => item.id === id);
+        const tab = this.find(id);
         if (tab !== undefined) {
             tab.viewState = state;
         }
@@ -282,10 +702,22 @@ export class Workspace {
     // ----- Contents -----
 
     private async load(tab: TabInfo): Promise<LoadedTab> {
-        const text = await backend.loadBuffer(tab.id);
+        const { id } = tab;
+        const text = await backend.loadBuffer(id);
         const model = monaco.editor.createModel(text, tab.language);
-        let revision = 0;
-        const save = () => backend.saveBuffer(tab.id, this.epoch, ++revision, model.getValue());
+        const firstVersion = model.getAlternativeVersionId();
+        const versions = new Map<number, number>();
+
+        const save = () => {
+            const revision = ++this.revision;
+            versions.set(revision, model.getAlternativeVersionId());
+            if (versions.size > REMEMBERED_REVISIONS) {
+                versions.delete(versions.keys().next().value as number);
+            }
+            const current = this.find(id);
+            const modified = current !== undefined && current.path !== null && this.isModified(current);
+            return backend.saveBuffer(id, this.epoch, revision, modified, model.getValue());
+        };
         const saver = new AutoSaver(save, {
             delay: () => (model.getValueLength() > LARGE_LENGTH ? LARGE_SAVE_DELAY : SAVE_DELAY),
             maxWait: MAX_SAVE_WAIT,
@@ -295,18 +727,39 @@ export class Workspace {
                 this.saveFailed = false;
             },
         });
-        const listener = model.onDidChangeContent(() => saver.changed());
-        const loaded = {
+        const listener = model.onDidChangeContent(() => {
+            saver.changed();
+            const current = this.find(id);
+            if (current !== undefined && current.modified !== this.isModified(current)) {
+                current.modified = !current.modified;
+                this.notify();
+            }
+        });
+        const loaded: LoadedTab = {
             model,
             saver,
+            firstVersion,
+            fileVersion: tab.modified ? undefined : firstVersion,
+            versions,
             dispose: () => {
                 listener.dispose();
                 saver.dispose();
                 model.dispose();
             },
         };
-        this.loaded.set(tab.id, loaded);
+        this.loaded.set(id, loaded);
         return loaded;
+    }
+
+    /** Replaces the text so that it can be undone, and keeps the cursor near its place. */
+    private replaceText(id: string, model: monaco.editor.ITextModel, text: string) {
+        const state = id === this.shown ? this.editor.saveViewState() : null;
+        model.pushStackElement();
+        model.pushEditOperations(null, [{ range: model.getFullModelRange(), text }], () => null);
+        model.pushStackElement();
+        if (state !== null) {
+            this.editor.restoreViewState(state);
+        }
     }
 
     /** Reports a failure once, not again for every retry. */
@@ -321,11 +774,16 @@ export class Workspace {
         this.loaded.get(id)?.dispose();
         this.loaded.delete(id);
         this.savedViewStates.delete(id);
+        this.conflicts.delete(id);
+        this.keptDeleted.delete(id);
     }
 
     private unloadAll() {
         for (const id of [...this.loaded.keys()]) {
             this.unload(id);
         }
+        // Tabs that were never loaded can have conflicts too.
+        this.conflicts.clear();
+        this.keptDeleted.clear();
     }
 }
