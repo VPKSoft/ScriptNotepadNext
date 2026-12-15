@@ -13,6 +13,7 @@ import {
     faCodeCompare,
     faCopy,
     faDoorOpen,
+    faEraser,
     faEye,
     faFile,
     faFileCode,
@@ -22,6 +23,7 @@ import {
     faFolderTree,
     faFont,
     faGear,
+    faHighlighter,
     faICursor,
     faIndent,
     faInfo,
@@ -46,6 +48,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as React from "react";
+import { MARK_COLORS, MARK_STYLES, type MarkStyle } from "../editor/Marks";
 import type { LocalizeFunction } from "../localization/Localization";
 import type { Script } from "../scripts/ScriptBackend";
 import type { TextCommand } from "../scripts/TextCommands";
@@ -216,6 +219,38 @@ export const appMenuItems = (
                 label: localize?.("findPrevious") ?? "Find previous",
                 icon: <FontAwesomeIcon icon={faArrowUp as IconProp} />,
                 extra: "Shift+F3",
+            },
+            {
+                key: "markMenu",
+                label: localize?.("markMenu") ?? "Mark",
+                icon: <FontAwesomeIcon icon={faHighlighter as IconProp} />,
+                children: [
+                    ...MARK_STYLES.map(style => ({
+                        key: `mark:${style}` as const,
+                        label: localize?.("markStyle", undefined, { style }) ?? `With style ${style}`,
+                        icon: <FontAwesomeIcon icon={faSquare as IconProp} color={MARK_COLORS[style]} />,
+                        extra: `Ctrl+${style}`,
+                    })),
+                    { type: "divider" as const },
+                    {
+                        key: "clearMarkMenu",
+                        label: localize?.("clearMarkStyle") ?? "Clear a style",
+                        icon: <FontAwesomeIcon icon={faEraser as IconProp} />,
+                        children: [...MARK_STYLES, "search" as const].map(style => ({
+                            key: `clearMark:${style}` as const,
+                            label:
+                                style === "search"
+                                    ? (localize?.("searchMarks") ?? "Search marks")
+                                    : (localize?.("markStyleName", undefined, { style }) ?? `Style ${style}`),
+                            icon: <FontAwesomeIcon icon={faSquare as IconProp} color={MARK_COLORS[style]} />,
+                        })),
+                    },
+                    {
+                        key: "clearMarksMenu",
+                        label: localize?.("clearMarks") ?? "Clear all marks",
+                        icon: <FontAwesomeIcon icon={faEraser as IconProp} />,
+                    },
+                ],
             },
             {
                 key: "goToLineMenu",
@@ -416,6 +451,11 @@ export type MenuKeys =
     | `recent:${string}`
     | `script:${string}`
     | `text:${TextCommand}`
+    | `mark:${MarkStyle}`
+    | `clearMark:${MarkStyle}`
+    | "markMenu"
+    | "clearMarkMenu"
+    | "clearMarksMenu"
     | "textMenu"
     | "sortMenu"
     | "jsonMenu"

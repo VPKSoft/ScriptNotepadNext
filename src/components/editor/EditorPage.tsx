@@ -7,6 +7,7 @@ import * as React from "react";
 import { styled } from "styled-components";
 import { backend, type TabInfo } from "../../editor/Backend";
 import { languageOf } from "../../editor/Languages";
+import { clearMarks, type MarkStyle, markOccurrences } from "../../editor/Marks";
 import { type Question, Workspace, type WorkspaceOptions, type WorkspaceState } from "../../editor/Workspace";
 import { type LocalizeFunction, useTranslate } from "../../localization/Localization";
 import type { MenuKeys } from "../../menu/MenuItems";
@@ -400,6 +401,25 @@ const EditorPageComponent = ({
                 void scripts.run(key.slice("script:".length));
                 return true;
             }
+            if (key.startsWith("mark:")) {
+                const style = Number(key.slice("mark:".length)) as MarkStyle;
+                if (editor !== undefined && markOccurrences(editor, style) === undefined) {
+                    notify("info", translate("nothingToMark"), 5);
+                }
+                editor?.focus();
+                return true;
+            }
+            if (key.startsWith("clearMark:") || key === "clearMarksMenu") {
+                const name = key.slice("clearMark:".length);
+                const style =
+                    key === "clearMarksMenu" ? undefined : name === "search" ? "search" : (Number(name) as MarkStyle);
+                const model = editor?.getModel();
+                if (model) {
+                    clearMarks(model, style);
+                }
+                editor?.focus();
+                return true;
+            }
             if (key.startsWith("text:")) {
                 const command = key.slice("text:".length) as TextCommand;
                 if (command === "wrapLines") {
@@ -447,6 +467,8 @@ const EditorPageComponent = ({
         },
         [
             editor,
+            notify,
+            translate,
             openFiles,
             deleteSession,
             session?.name,
@@ -693,6 +715,25 @@ const EditorPage = styled(EditorPageComponent)`
     }
     .SearchMatch {
         background-color: rgba(234, 92, 0, 0.33);
+    }
+    /* The colours of MARK_COLORS in src/editor/Marks.ts, light enough to read the text on them. */
+    .Mark-1 {
+        background-color: rgba(0, 255, 255, 0.35);
+    }
+    .Mark-2 {
+        background-color: rgba(255, 128, 0, 0.35);
+    }
+    .Mark-3 {
+        background-color: rgba(255, 255, 0, 0.4);
+    }
+    .Mark-4 {
+        background-color: rgba(128, 0, 255, 0.3);
+    }
+    .Mark-5 {
+        background-color: rgba(0, 128, 0, 0.3);
+    }
+    .Mark-search {
+        background-color: rgba(255, 20, 147, 0.3);
     }
     .SearchArea {
         background-color: rgba(128, 160, 255, 0.15);

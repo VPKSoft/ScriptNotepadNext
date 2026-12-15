@@ -1,4 +1,5 @@
 import * as React from "react";
+import { setMarks } from "../../editor/Marks";
 import {
     type FileResult,
     type FolderOptions,
@@ -262,6 +263,20 @@ export const useSearch = ({ editor, workspace, activePath, notify, translate, co
         notify("info", translate("replacedCount", undefined, { count }), 5);
     }, [form, rememberForm, notify, translate]);
 
+    /** Marks the matches in the active tab with the search mark, replacing the earlier ones. */
+    const markAll = React.useCallback(async () => {
+        if (request === undefined) {
+            return;
+        }
+        rememberForm(form);
+        tabSearch.current?.set(request);
+        const found = await tabSearch.current?.allMatches();
+        if (found !== undefined) {
+            const count = setMarks(found.model, "search", found.ranges);
+            notify("info", translate("markedCount", undefined, { count }), 5);
+        }
+    }, [request, form, rememberForm, notify, translate]);
+
     const findAll = React.useCallback(async () => {
         if (request === undefined) {
             return;
@@ -476,6 +491,7 @@ export const useSearch = ({ editor, workspace, activePath, notify, translate, co
         go,
         replaceOne,
         replaceAllInTab,
+        markAll,
         findAll,
         cancel,
         closeList,

@@ -133,6 +133,16 @@ export class TabSearch {
         await this.go(1);
     }
 
+    /** The matches of the current request in the text of the active tab, once they are up to date. */
+    async allMatches(): Promise<{ model: monaco.editor.ITextModel; ranges: monaco.Range[] } | undefined> {
+        await this.refresh();
+        const model = this.editor.getModel();
+        if (model === null || this.error !== undefined || !this.isCurrent()) {
+            return undefined;
+        }
+        return { model, ranges: this.matches.map(toRange) };
+    }
+
     /** Replaces all matches. Returns their number. */
     async replaceAll(): Promise<number> {
         const { request } = this;

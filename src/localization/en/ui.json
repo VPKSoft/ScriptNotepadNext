@@ -148,5 +148,12 @@
     "sideBySide": "Side by side",
     "ignoreTrailingSpaces": "Ignore spaces at the ends of lines",
     "closeComparison": "Close the comparison",
-    "onDisk": "{{name}} on the disk"
+    "onDisk": "{{name}} on the disk",
+    "markMenu": "Mark",
+    "markStyle": "With style {{style}}",
+    "markStyleName": "Style {{style}}",
+    "clearMarkStyle": "Clear a style",
+    "searchMarks": "Search marks",
+    "clearMarks": "Clear all marks",
+    "markAll": "Mark all"
 }

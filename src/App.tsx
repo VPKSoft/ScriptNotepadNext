@@ -44,6 +44,11 @@ const shortcuts: Record<string, MenuKeys | undefined> = {
     F3: "findNextMenu",
     "Shift+F3": "findPreviousMenu",
     "Ctrl+G": "goToLineMenu",
+    "Ctrl+1": "mark:1",
+    "Ctrl+2": "mark:2",
+    "Ctrl+3": "mark:3",
+    "Ctrl+4": "mark:4",
+    "Ctrl+5": "mark:5",
 };
 
 /**

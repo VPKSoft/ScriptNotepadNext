@@ -98,10 +98,13 @@ export const start = async (folder, { port = PORT, args = [], env = {} } = {}) =
         evaluate(`[...document.querySelectorAll(".editor .view-line")]
             .sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top))
             .map(line => line.textContent).join("\\n").replaceAll("\\u00a0", " ")`);
-    const key = async (name, code, modifiers) => {
+    /** Presses a key, `times` times. */
+    const key = async (name, code, modifiers, times = 1) => {
         const params = { key: name, windowsVirtualKeyCode: code, modifiers };
-        await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...params });
-        await send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
+        for (let index = 0; index < times; index++) {
+            await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...params });
+            await send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
+        }
     };
     const app = {
         child,

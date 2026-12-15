@@ -167,6 +167,14 @@ const SearchPanelComponent = ({ className, search }: SearchPanelProps) => {
                             title={translate("findNext")}
                             onClick={() => void search.go(1)}
                         />
+                        <Button
+                            size="small"
+                            className="mark-all"
+                            disabled={form.text === ""}
+                            onClick={() => void search.markAll()}
+                        >
+                            {translate("markAll")}
+                        </Button>
                     </>
                 )}
                 <span className={classNames("count", { error: tabState?.error !== undefined })} title={count()}>

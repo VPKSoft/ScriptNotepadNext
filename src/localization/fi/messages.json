@@ -46,5 +46,7 @@
     "noTabToCompare": "Sillä puolella ei ole välilehteä, johon verrata.",
     "selectFirstFile": "Valitse ensimmäinen verrattava tiedosto",
     "selectSecondFile": "Valitse toinen verrattava tiedosto",
-    "binaryCompare": "{{name}} ei näytä tekstitiedostolta."
+    "binaryCompare": "{{name}} ei näytä tekstitiedostolta.",
+    "markedCount": "Merkitty: {{count}}",
+    "nothingToMark": "Valitse merkittävä teksti tai siirrä kohdistin sanan kohdalle."
 }

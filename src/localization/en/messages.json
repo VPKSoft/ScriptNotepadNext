@@ -46,5 +46,7 @@
     "noTabToCompare": "There is no tab on that side to compare with.",
     "selectFirstFile": "Select the first file to compare",
     "selectSecondFile": "Select the second file to compare",
-    "binaryCompare": "{{name}} doesn't look like a text file."
+    "binaryCompare": "{{name}} doesn't look like a text file.",
+    "markedCount": "Marked: {{count}}",
+    "nothingToMark": "Select the text to mark, or put the cursor on a word."
 }

@@ -13,7 +13,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
-- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, and `node scripts/test-diff.mjs` for comparing. All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, and `node scripts/test-marks.mjs` for marks. All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
 - `npm run build-csharp-host`: builds the C# script host into `target/csharp-host` (needs the .NET 10 SDK). `tauri build` runs it; `cargo test` skips the C# tests if it hasn't been built.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - `npm run version-check`: checks that every copy of the version is the same. `npm run new-version -- <major|minor|patch|premajor|preminor|prepatch|prerelease|1.2.3> [id]` changes it and moves the Unreleased part of `CHANGELOG.md` under it; it doesn't commit or tag.
@@ -61,6 +61,14 @@ A script gets the selected text, or all of the text of the active tab, with the 
 - Command scripts get the text on stdin and give the result on stdout; a non-zero exit code is an error. Changes in a script's open tab are used before they are saved (C# gets the code, commands run a copy).
 - TypeScript scripts run in the window: `src/scripts/TypeScriptRunner.ts` compiles them with Monaco's TypeScript worker and runs them in a Blob worker without network APIs. The CSP forbids `eval`, so the compiled code is part of the worker's source.
 - The Text menu's commands are pure functions in `src/scripts/TextCommands.ts`, tested in `tests/TextCommands.test.ts`. `src/components/scripts/UseScripts.tsx` runs both kinds and shows the errors.
+
+### Marks
+
+Edit → Mark and Ctrl+1 to Ctrl+5 mark every occurrence of the selection, or of the word at the cursor, with one of the old program's five colours; the case of the letters doesn't matter. "Mark all" in the search panel marks the matches of the search with a sixth colour.
+
+- `src/editor/Marks.ts` keeps them as decorations of the model, not of the editor, so they stay when another tab is shown and move with edits. Marking with a style replaces its earlier marks. They aren't saved, as in the old program.
+- The colours are in `MARK_COLORS` and the CSS of `EditorPage.tsx`.
+- In the app tests, focus Monaco's `.native-edit-context`, not its textarea: keys sent to the textarea do nothing.
 
 ### Comparing
 

@@ -521,3 +521,15 @@ The old program compared two tabs side by side or as a list, with next, previous
 - Found while testing: a click in a tab's menu also made that tab active, because React passes clicks from the menu's portal to the tab. The menu now stops them.
 
 `scripts/test-diff.mjs` tests the four commands, the tab menu, F7, swapping, the inline view, Esc, a Windows-1252 file, a binary file and cancelled file dialogs. The menu helper of `test-scripts.mjs` moved to `app-driver.mjs` as `app.choose`.
+
+### Marks
+
+The old program marked all occurrences of the selection with five styles (Ctrl+1 to Ctrl+5, colours set in the settings), cleared them one style at a time or all, and had "Mark all" in the search window. The new one does the same:
+
+- Edit → Mark: five styles with the old default colours and shortcuts, "Clear a style" and "Clear all marks". With nothing selected, the word at the cursor is marked. As in the old program, letters match in either case and a new mark of a style replaces the old ones.
+- "Mark all" in the search panel uses the search engine, so it marks what the search finds in every mode, with the old search mark colour.
+- The marks are decorations of the tab's model: they move with edits, stay when another tab is shown, and are shown on the scroll bar. At most 10,000 per style. They aren't saved, as before.
+
+Differences: the colours can't be changed yet, and the importer doesn't read the old mark colours. The editor's context menu has no marks.
+
+`scripts/test-marks.mjs` tests the shortcuts, the word at the cursor, a selection, case, edits, tab switches, replacing and clearing a style, clearing all, nothing to mark, and "Mark all". It found that keys sent to Monaco's textarea are ignored in Monaco 0.58: the keys go to `.native-edit-context`.

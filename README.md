@@ -21,6 +21,10 @@ The Scripts menu runs the scripts in the `scripts` folder of the data folder on 
 
 A JSON file with the same name beside a script can give its name in the menu, a shortcut such as `"Ctrl+Shift+1"`, and the command that runs it, such as `["python", "{script}"]`.
 
+## Marks
+
+Ctrl+1 to Ctrl+5 (Edit → Mark) colour every occurrence of the selected text, or of the word at the cursor, so that it is easy to see. Each number has its own colour. "Mark all" in the search panel marks the matches of the search. The marks move with the text, and Edit → Mark clears them.
+
 ## Comparing
 
 View → Compare shows the differences between the tab and the tab on its right or left, between the tab and its file on the disk, or between two files. The menu of a tab compares it with the active tab. F7 and Shift+F7 go from one difference to the next, and Esc closes the comparison.

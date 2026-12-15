@@ -148,5 +148,12 @@
     "sideBySide": "Rinnakkain",
     "ignoreTrailingSpaces": "Älä huomioi rivien lopun välilyöntejä",
     "closeComparison": "Sulje vertailu",
-    "onDisk": "{{name}} levyllä"
+    "onDisk": "{{name}} levyllä",
+    "markMenu": "Merkitse",
+    "markStyle": "Tyylillä {{style}}",
+    "markStyleName": "Tyyli {{style}}",
+    "clearMarkStyle": "Poista tyylin merkinnät",
+    "searchMarks": "Haun merkinnät",
+    "clearMarks": "Poista kaikki merkinnät",
+    "markAll": "Merkitse kaikki"
 }
