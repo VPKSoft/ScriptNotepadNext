@@ -78,14 +78,26 @@
         ],
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
+        "installerHooks": "nsis/hooks.nsh",
         "customLanguageFiles": {
           "Finnish": "nsis/Finnish.nsh"
         }
       },
       "wix": {
-        "language": [
-          "en-US",
-          "fi-FI"
+        "language": {
+          "en-US": {
+            "localePath": "wix/en-US.wxl"
+          },
+          "fi-FI": {
+            "localePath": "wix/fi-FI.wxl"
+          }
+        },
+        "fragmentPaths": [
+          "wix/context-menu.wxs"
+        ],
+        "componentRefs": [
+          "ContextMenuChoice",
+          "ContextMenuEntries"
         ]
       }
     },

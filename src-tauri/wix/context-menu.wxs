@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "Edit with ScriptNotepad Next" in the right-click menu of files, for all users like the rest of the
+  MSI package. Added by tauri.conf.json (bundle.windows.wix: fragmentPaths, componentRefs); the text
+  is in the locale files beside this one.
+
+  Tauri's MSI has no page for choosing features, so this is chosen on the command line:
+  msiexec /i <package>.msi CONTEXTMENU=0 leaves it out, CONTEXTMENU=1 adds it. Without either, an
+  update keeps the earlier choice and a new installation adds it.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+    <Fragment>
+        <Property Id="CONTEXTMENU" Secure="yes" />
+        <Property Id="CONTEXTMENUSAVED">
+            <RegistrySearch Id="ContextMenuSaved" Root="HKLM" Key="Software\VPKSoft\ScriptNotepad Next" Name="ContextMenu" Type="raw" />
+        </Property>
+        <SetProperty Id="CONTEXTMENU" Action="ContextMenuFromSaved" Value="[CONTEXTMENUSAVED]" After="AppSearch" Sequence="both">NOT CONTEXTMENU AND CONTEXTMENUSAVED</SetProperty>
+        <SetProperty Id="CONTEXTMENU" Action="ContextMenuDefault" Value="1" After="ContextMenuFromSaved" Sequence="both">NOT CONTEXTMENU</SetProperty>
+
+        <DirectoryRef Id="INSTALLDIR">
+            <Component Id="ContextMenuChoice" Guid="*">
+                <RegistryValue Root="HKLM" Key="Software\VPKSoft\ScriptNotepad Next" Name="ContextMenu" Type="string" Value="[CONTEXTMENU]" KeyPath="yes" />
+            </Component>
+            <Component Id="ContextMenuEntries" Guid="*" Transitive="yes">
+                <Condition>CONTEXTMENU = "1"</Condition>
+                <RegistryKey Root="HKLM" Key="Software\Classes\*\shell\ScriptNotepadNext">
+                    <RegistryValue Type="string" Value="!(loc.ContextMenuEditWith)" KeyPath="yes" />
+                    <RegistryValue Type="string" Name="Icon" Value="&quot;[INSTALLDIR]script_notepad_next.exe&quot;,0" />
+                    <RegistryKey Key="command">
+                        <RegistryValue Type="string" Value="&quot;[INSTALLDIR]script_notepad_next.exe&quot; &quot;%1&quot;" />
+                    </RegistryKey>
+                </RegistryKey>
+            </Component>
+        </DirectoryRef>
+    </Fragment>
+</Wix>
