@@ -51,14 +51,18 @@ View → Compare shows the differences between the tab and the tab on its right 
 
 The program is in English and Finnish. By default it uses the language of the system, and Preferences can choose one.
 
+## Changes to master
+
+Every change to `master` goes through a pull request; nothing is pushed to it directly. Pull requests are merged with **Rebase and merge**, the only merge method the repository allows, so `master` has no merge commits.
+
 ## Versions
 
 The program follows [semantic versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md). `npm run new-version -- minor` (or `major`, `patch`, `prerelease`, or a version such as `1.0.0`) changes the version everywhere, and `npm run version-check` checks that it is the same everywhere. Releases are tagged `v1.2.3`.
 
 ## Releases and updates
 
-1. `npm run new-version -- minor` (or another change), check CHANGELOG.md, commit.
-2. Tag and push: `git tag v1.2.3` and `git push origin v1.2.3`.
+1. In a branch, `npm run new-version -- minor` (or another change), check CHANGELOG.md, commit and open a pull request.
+2. Rebase and merge it. When a merged pull request changes the version, the "Tag a new version" workflow tags its last commit on `master` `v1.2.3` and starts the release workflow on the tag. (Pushing a tag `v1.2.3` yourself starts it too.)
 3. The release workflow builds and tests the installers on every system and makes a draft release with them and `latest.json`.
 4. Check the draft on GitHub and publish it. Only then do installed copies see the update.
 

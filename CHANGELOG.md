@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+- Merging a pull request that changes the version tags it and starts the release.
+
 ## 0.6.0 - 2026-12-15
 
 - Tabs are saved as you type, without asking, and come back after a crash. Sessions keep sets of tabs.

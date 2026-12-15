@@ -1,7 +1,8 @@
 name: Lint & Test deployment package
 on:
   workflow_dispatch:
-  # A tag v1.2.3 of the version in package.json also makes a draft release (see the publish job).
+  # A tag v1.2.3 of the version in package.json also makes a draft release (see the publish job). version-tag.yml
+  # makes the tag when a merged pull request changes the version and starts this on it with workflow_dispatch.
   push:
     tags:
       - 'v*'
