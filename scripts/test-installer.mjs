@@ -85,6 +85,19 @@ const checkStarts = async program => {
 };
 
 const windows = async () => {
+    // MSI, for the machine. First, because the NSIS uninstaller leaves the key that tells where it installed, and the
+    // MSI would then install into the same folder for the current user (see main.wxs, INSTALLDIR).
+    const msi = bundle("msi", ".msi", name => name.includes("en-US"));
+    run("msiexec", ["/i", msi, "/qn", "/norestart"]);
+    const machine = path.join(process.env.ProgramFiles, PRODUCT);
+    const installed = path.join(machine, `${BINARY}.exe`);
+    assert.ok(existsSync(installed), `${installed} after the MSI`);
+    checkResources(machine, { importer: true });
+    await checkStarts(installed);
+    run("msiexec", ["/x", msi, "/qn", "/norestart"]);
+    assert.ok(!existsSync(installed), `${installed} after removing the MSI`);
+    console.log("  MSI passed");
+
     // NSIS, for the current user.
     const setup = bundle("nsis", "-setup.exe");
     const folder = path.join(process.env.LOCALAPPDATA, PRODUCT);
@@ -97,18 +110,6 @@ const windows = async () => {
     // The uninstaller goes on in the background.
     await waitUntil("the NSIS uninstaller", () => !existsSync(program));
     console.log("  NSIS passed");
-
-    // MSI, for the machine.
-    const msi = bundle("msi", ".msi", name => name.includes("en-US"));
-    run("msiexec", ["/i", msi, "/qn", "/norestart"]);
-    const machine = path.join(process.env.ProgramFiles, PRODUCT);
-    const installed = path.join(machine, `${BINARY}.exe`);
-    assert.ok(existsSync(installed), `${installed} after the MSI`);
-    checkResources(machine, { importer: true });
-    await checkStarts(installed);
-    run("msiexec", ["/x", msi, "/qn", "/norestart"]);
-    assert.ok(!existsSync(installed), `${installed} after removing the MSI`);
-    console.log("  MSI passed");
 };
 
 const linux = async () => {

@@ -560,6 +560,7 @@ Tauri's bundler makes them, and the settings are in `src-tauri/tauri.conf.json`:
 
 - Each one includes the C# host (11 MB without the runtime). The Windows ones also include `scriptnotepad-import`, because only Windows had the old program. The goal was under 20 MB without the C# add-on; the Windows installers are under 15 MB with it.
 - The Windows installers include WebView2's small bootstrapper, which installs it if it is missing (Windows 10 may lack it).
+- Found in CI: the NSIS uninstaller keeps the registry key with its install folder, and the MSI reuses that folder. So after an NSIS installation has been removed, the MSI installs into `AppData\Local` instead of Program Files. This is how Tauri's installers work.
 - NSIS chooses English or Finnish from the system. Tauri's own texts in it had no Finnish, so `src-tauri/nsis/Finnish.nsh` has them.
 - The program has its own icon: the old notepad and pencil, drawn again, because the old icon is only 64 pixels. Until now the installers and the title bar had Tauri's logo.
 
