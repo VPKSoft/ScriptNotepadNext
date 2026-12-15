@@ -33,8 +33,11 @@ export const waitFor = async (what, action, timeout = 15_000) => {
     }
 };
 
-/** Starts the application and connects to its page. */
-export const start = async (folder, { port = PORT, args = [], env = {} } = {}) => {
+/**
+ * Starts the application and connects to its page. `browser` gives more arguments to WebView2, e.g. `--lang=fi` for the
+ * language of the system.
+ */
+export const start = async (folder, { port = PORT, args = [], env = {}, browser = [] } = {}) => {
     const started = performance.now();
     const child = spawn(executable, args, {
         env: {
@@ -42,7 +45,7 @@ export const start = async (folder, { port = PORT, args = [], env = {} } = {}) =
             ...env,
             SCRIPTNOTEPAD_DATA_DIR: folder,
             WEBVIEW2_USER_DATA_FOLDER: path.join(folder, `webview-${port}`),
-            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${port}`, ...browser].join(" "),
         },
         stdio: "ignore",
     });

@@ -155,5 +155,11 @@
     "clearMarkStyle": "Clear a style",
     "searchMarks": "Search marks",
     "clearMarks": "Clear all marks",
-    "markAll": "Mark all"
+    "markAll": "Mark all",
+    "systemLanguage": "System language",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "lineNumber": "Go to line",
+    "lineRange": "Line 1–{{last}}"
 }

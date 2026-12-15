@@ -7,9 +7,9 @@ import * as React from "react";
 import { styled } from "styled-components";
 import { backend, type TabInfo } from "../../editor/Backend";
 import { languageOf } from "../../editor/Languages";
-import { clearMarks, type MarkStyle, markOccurrences } from "../../editor/Marks";
+import { clearMarks, MARK_STYLES, type MarkStyle, markOccurrences } from "../../editor/Marks";
 import { type Question, Workspace, type WorkspaceOptions, type WorkspaceState } from "../../editor/Workspace";
-import { type LocalizeFunction, useTranslate } from "../../localization/Localization";
+import { errorText, type LocalizeFunction, useTranslate } from "../../localization/Localization";
 import type { MenuKeys } from "../../menu/MenuItems";
 import type { Script, ScriptTemplate } from "../../scripts/ScriptBackend";
 import type { TextCommand } from "../../scripts/TextCommands";
@@ -30,8 +30,10 @@ const FILE_CHECK_INTERVAL = 3000;
 const editorActions: Partial<Record<MenuKeys, string>> = {
     undoMenu: "undo",
     redoMenu: "redo",
+    cutMenu: "editor.action.clipboardCutAction",
+    copyMenu: "editor.action.clipboardCopyAction",
+    pasteMenu: "editor.action.clipboardPasteAction",
     selectAllMenu: "editor.action.selectAll",
-    goToLineMenu: "editor.action.gotoLine",
     commentMenu: "editor.action.commentLine",
     formatMenu: "editor.action.formatDocument",
     zoomInMenu: "editor.action.fontZoomIn",
@@ -61,12 +63,14 @@ type EditorPageProps = {
     ref?: React.Ref<EditorHandle>;
 } & CommonProps;
 
-/** A dialog that asks for a name, or the width of wrapped lines. */
+/** A dialog that asks for a name, the width of wrapped lines, or a line to go to. */
 type NameDialog = {
-    kind: "newSession" | "renameSession" | "renameTab" | "newScript" | "wrapWidth";
+    kind: "newSession" | "renameSession" | "renameTab" | "newScript" | "wrapWidth" | "lineNumber";
     name: string;
     tab?: string;
     template?: ScriptTemplate;
+    /** The number of lines, for going to a line. */
+    lines?: number;
 };
 
 const DEFAULT_WRAP_WIDTH = "80";
@@ -79,6 +83,20 @@ const newScripts: Partial<Record<MenuKeys, ScriptTemplate>> = {
 };
 
 const validWidth = (text: string) => /^\d+$/.test(text.trim()) && Number(text) > 0;
+
+/** Whether the text of a dialog can be accepted. */
+const validDialog = ({ kind, name, lines }: NameDialog) => {
+    if (name.trim().length === 0) {
+        return false;
+    }
+    if (kind === "wrapWidth") {
+        return validWidth(name);
+    }
+    if (kind === "lineNumber") {
+        return validWidth(name) && Number(name) <= (lines ?? 1);
+    }
+    return true;
+};
 
 const questionTexts = (question: Question, translate: LocalizeFunction) => {
     const { title } = question;
@@ -132,7 +150,7 @@ const EditorPageComponent = ({
         defaultSessionName: () => translate("defaultSession"),
         newTabTitle: number => translate("newTabTitle", undefined, { number }),
         onChange: setState,
-        onError: error => notify("error", error instanceof Error ? error : String(error), 0),
+        onError: error => notify("error", errorText(error, translate), 0),
         onRecovery: ({ recoveredTabs }) =>
             notify("warning", translate("sessionRecovered", undefined, { count: recoveredTabs }), 0),
         onMixedEol: tab => notify("warning", translate("mixedLineEndings", undefined, { title: tab.title }, false), 10),
@@ -168,6 +186,8 @@ const EditorPageComponent = ({
                 model: null,
                 automaticLayout: true,
                 mouseWheelZoom: true,
+                // The page has its own menu in the user's language.
+                contextmenu: false,
                 // Monaco would offer to remove rare line separators, which aren't line endings for anybody else.
                 unusualLineTerminators: "off",
             });
@@ -456,6 +476,8 @@ const EditorPageComponent = ({
                 findNextMenu: () => void search.go(1),
                 findPreviousMenu: () => void search.go(-1),
                 insertDateTimeMenu: insertDateTime,
+                goToLineMenu: () =>
+                    setDialog({ kind: "lineNumber", name: "", lines: editor?.getModel()?.getLineCount() }),
                 compareRightMenu: () => compareTabs(current?.neighborTab(1)),
                 compareLeftMenu: () => compareTabs(current?.neighborTab(-1)),
                 compareFileMenu: compareWithFile,
@@ -505,15 +527,19 @@ const EditorPageComponent = ({
     }, []);
 
     const onDialogOk = React.useCallback(() => {
-        const name = dialog?.name.trim();
-        if (dialog === undefined || name === undefined || name.length === 0) {
+        if (dialog === undefined || !validDialog(dialog)) {
             return;
         }
-        if (dialog.kind === "wrapWidth" && !validWidth(name)) {
-            return;
-        }
+        const name = dialog.name.trim();
         setDialog(undefined);
-        if (dialog.kind === "wrapWidth") {
+        if (dialog.kind === "lineNumber") {
+            const lineNumber = Number(name);
+            editor?.setPosition({ lineNumber, column: 1 });
+            editor?.revealLineInCenter(lineNumber);
+            // As soon as the dialog has closed, so that no key is lost during its animation. The dialog keeps the focus
+            // while it is open, so earlier would be too early.
+            setTimeout(() => editor?.focus());
+        } else if (dialog.kind === "wrapWidth") {
             void scripts.runText("wrapLines", { indent, width: Number(name) });
         } else if (dialog.kind === "newScript") {
             void scripts.create(dialog.template ?? "csharpText", name);
@@ -524,7 +550,46 @@ const EditorPageComponent = ({
         } else if (dialog.tab !== undefined) {
             void workspace.current?.renameTab(dialog.tab, name);
         }
-    }, [dialog, scripts.runText, scripts.create, indent]);
+    }, [dialog, editor, scripts.runText, scripts.create, indent]);
+
+    const dialogLabel =
+        dialog?.kind === "wrapWidth"
+            ? translate("width")
+            : dialog?.kind === "lineNumber"
+              ? translate("lineRange", undefined, { last: dialog.lines ?? 1 })
+              : translate("name");
+
+    /** The menu of the editor, instead of Monaco's own, which is only in English. */
+    const editorMenu = React.useMemo(
+        (): MenuProps => ({
+            items: [
+                { key: "undoMenu", label: translate("undo"), extra: "Ctrl+Z" },
+                { key: "redoMenu", label: translate("redo"), extra: "Ctrl+Y" },
+                { type: "divider" },
+                { key: "cutMenu", label: translate("cut"), extra: "Ctrl+X" },
+                { key: "copyMenu", label: translate("copy"), extra: "Ctrl+C" },
+                { key: "pasteMenu", label: translate("paste"), extra: "Ctrl+V" },
+                { type: "divider" },
+                { key: "selectAllMenu", label: translate("selectAll"), extra: "Ctrl+A" },
+                {
+                    key: "markMenu",
+                    label: translate("markMenu"),
+                    children: [
+                        ...MARK_STYLES.map(style => ({
+                            key: `mark:${style}`,
+                            label: translate("markStyle", undefined, { style }),
+                            extra: `Ctrl+${style}`,
+                        })),
+                        { type: "divider" as const },
+                        { key: "clearMarksMenu", label: translate("clearMarks") },
+                    ],
+                },
+                { key: "commentMenu", label: translate("toggleComment") },
+            ],
+            onClick: ({ key }) => execute(key as MenuKeys),
+        }),
+        [translate, execute]
+    );
 
     const tabMenu = React.useCallback(
         (tab: TabInfo): MenuProps => {
@@ -650,7 +715,9 @@ const EditorPageComponent = ({
             )}
             {search.visible && <SearchPanel search={search} />}
             <div className="editorArea">
-                <div className="editor" ref={container} />
+                <Dropdown menu={editorMenu} trigger={["contextMenu"]}>
+                    <div className="editor" ref={container} />
+                </Dropdown>
                 {comparison !== undefined && (
                     <DiffView
                         left={comparison.left}
@@ -673,18 +740,17 @@ const EditorPageComponent = ({
                 title={translate(dialog?.kind ?? "newSession")}
                 okText={translate("ok")}
                 cancelText={translate("cancel")}
-                okButtonProps={{
-                    disabled:
-                        dialog?.name.trim().length === 0 || (dialog?.kind === "wrapWidth" && !validWidth(dialog.name)),
-                }}
+                okButtonProps={{ disabled: dialog === undefined || !validDialog(dialog) }}
                 onOk={onDialogOk}
                 onCancel={() => setDialog(undefined)}
+                // The editor gets the keys again.
+                afterClose={() => editor?.focus()}
                 destroyOnHidden
             >
                 <Input
                     autoFocus
-                    aria-label={translate(dialog?.kind === "wrapWidth" ? "width" : "name")}
-                    placeholder={translate(dialog?.kind === "wrapWidth" ? "width" : "name")}
+                    aria-label={dialogLabel}
+                    placeholder={dialogLabel}
                     value={dialog?.name ?? ""}
                     onChange={e => setDialog(value => value && { ...value, name: e.target.value })}
                     onPressEnter={onDialogOk}

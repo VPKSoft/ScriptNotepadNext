@@ -1,6 +1,7 @@
 // Runs TypeScript and JavaScript scripts in a web worker, which can't use files and is stopped when it takes too long.
 
 import { monaco } from "../utilities/app/Monaco";
+import { translatable } from "../utilities/app/TranslatedError";
 import type { Failure, RunResult } from "./ScriptBackend";
 
 /** What a TypeScript script gets. The same declaration is given to the editor for the scripts. */
@@ -91,7 +92,8 @@ const compile = async (code: string, javascript: boolean): Promise<string | Fail
         const output = await worker.getEmitOutput(uri.toString());
         const file = output.outputFiles.find(file => file.name.endsWith(".js"));
         if (file === undefined) {
-            return { kind: "compile", message: "The script couldn't be compiled", errors: [], line: null };
+            const failure = translatable("scriptNotCompiled", {}, "The script couldn't be compiled");
+            return { kind: "compile", errors: [], line: null, ...failure };
         }
         return file.text;
     } finally {
@@ -175,9 +177,14 @@ export const runTypeScript = async (
     cancelTypeScript();
     const url = URL.createObjectURL(new Blob([workerSource(script)], { type: "text/javascript" }));
     const worker = new Worker(url, { name: "script" });
-    const failed = (kind: Failure["kind"], message: string): RunResult => ({
+    const failed = (
+        kind: Failure["kind"],
+        message: string,
+        key?: string,
+        params?: Record<string, unknown>
+    ): RunResult => ({
         kind: "failed",
-        failure: { kind, message, errors: [], line: null },
+        failure: { kind, message, errors: [], line: null, key, params },
     });
     return await new Promise<RunResult>(resolve => {
         const finish = (result: RunResult) => {
@@ -189,15 +196,29 @@ export const runTypeScript = async (
         };
         const seconds = Math.round(timeout / 1000);
         const timer = setTimeout(
-            () => finish(failed("timeout", `The script didn't finish in ${seconds} seconds, so it was stopped`)),
+            () =>
+                finish(
+                    failed(
+                        "timeout",
+                        `The script didn't finish in ${seconds} seconds, so it was stopped`,
+                        "scriptTimeout",
+                        {
+                            seconds,
+                        }
+                    )
+                ),
             timeout
         );
-        stopRunning = () => finish(failed("cancelled", "The script was stopped"));
+        stopRunning = () => finish(failed("cancelled", "The script was stopped", "scriptStopped"));
         worker.onmessage = ({ data }: MessageEvent<{ ok: boolean; text?: string; message?: string }>) =>
             finish(data.ok ? { kind: "done", text: data.text ?? "" } : failed("runtime", data.message ?? ""));
         worker.onerror = event => {
             event.preventDefault();
-            finish(failed("runtime", event.message || "The script failed"));
+            finish(
+                event.message
+                    ? failed("runtime", event.message)
+                    : failed("runtime", "The script failed", "scriptFailedPlain")
+            );
         };
         worker.postMessage(input);
     });

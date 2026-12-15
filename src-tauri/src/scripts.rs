@@ -11,7 +11,7 @@ use notepad_scripts::{CsharpHost, Failure, FailureKind, Language, Script, Templa
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
-use crate::session::{data_dir, CommandResult};
+use crate::session::{data_dir, CommandError, CommandResult};
 
 /// The path of the C# host's executable, if it isn't in one of the usual places.
 const HOST_VARIABLE: &str = "SCRIPTNOTEPAD_CSHARP_HOST";
@@ -79,7 +79,7 @@ pub fn scripts_list(app: AppHandle) -> CommandResult<ScriptList> {
 pub fn script_create(template: Template, name: String, app: AppHandle) -> CommandResult<PathBuf> {
     let folder = folder(&app)?;
     notepad_scripts::create(&folder, template, name.trim())
-        .map_err(|error| format!("{}: {error}", folder.display()))
+        .map_err(|error| format!("{}: {error}", folder.display()).into())
 }
 
 #[derive(Serialize)]
@@ -114,7 +114,13 @@ pub fn script_run(
     let folder = folder(&app)?;
     let all = notepad_scripts::list(&folder).map_err(|error| error.to_string())?;
     let script = all.into_iter().find(|script| script.path == path);
-    let script = script.ok_or_else(|| format!("{}: the script doesn't exist", path.display()))?;
+    let script = script.ok_or_else(|| {
+        CommandError::translated(
+            "scriptMissing",
+            [("path", path.display().to_string())],
+            format!("{}: the script doesn't exist", path.display()),
+        )
+    })?;
     let result = match script.language {
         Language::Csharp => {
             let code = match code {
@@ -169,7 +175,7 @@ fn run_command(
 /// The text of a script file, for running a TypeScript script.
 #[tauri::command(async)]
 pub fn script_read(path: PathBuf) -> CommandResult<String> {
-    std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))
+    std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()).into())
 }
 
 /// Shows the scripts folder in the file manager.
@@ -188,7 +194,7 @@ pub fn scripts_open_folder(app: AppHandle) -> CommandResult<()> {
         .arg(&folder)
         .spawn()
         .map(drop)
-        .map_err(|error| format!("{program}: {error}"))
+        .map_err(|error| format!("{program}: {error}").into())
 }
 
 /// Stops the script that is running.

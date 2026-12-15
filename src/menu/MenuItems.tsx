@@ -32,6 +32,7 @@ import {
     faMagnifyingGlass,
     faMagnifyingGlassMinus,
     faMagnifyingGlassPlus,
+    faPaste,
     faPen,
     faPenToSquare,
     faPlus,
@@ -39,6 +40,7 @@ import {
     faRotate,
     faRotateLeft,
     faRotateRight,
+    faScissors,
     faScroll,
     faSquare,
     faSquareCheck,
@@ -180,6 +182,27 @@ export const appMenuItems = (
                 label: localize?.("redo") ?? "Redo",
                 icon: <FontAwesomeIcon icon={faRotateRight as IconProp} />,
                 extra: "Ctrl+Y",
+            },
+            {
+                type: "divider",
+            },
+            {
+                key: "cutMenu",
+                label: localize?.("cut") ?? "Cut",
+                icon: <FontAwesomeIcon icon={faScissors as IconProp} />,
+                extra: "Ctrl+X",
+            },
+            {
+                key: "copyMenu",
+                label: localize?.("copy") ?? "Copy",
+                icon: <FontAwesomeIcon icon={faCopy as IconProp} />,
+                extra: "Ctrl+C",
+            },
+            {
+                key: "pasteMenu",
+                label: localize?.("paste") ?? "Paste",
+                icon: <FontAwesomeIcon icon={faPaste as IconProp} />,
+                extra: "Ctrl+V",
             },
             {
                 key: "selectAllMenu",
@@ -485,6 +508,9 @@ export type MenuKeys =
     | "previousTabMenu"
     | "editMenu"
     | "undoMenu"
+    | "cutMenu"
+    | "copyMenu"
+    | "pasteMenu"
     | "redoMenu"
     | "selectAllMenu"
     | "findMenu"

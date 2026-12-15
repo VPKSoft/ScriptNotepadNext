@@ -1,7 +1,8 @@
 // The commands of the Text menu. Each one changes the selected text, or all of the text, like a script.
-// Pure functions, so that Node can test them. They throw an Error with a message for the user if the text doesn't
-// fit the command.
+// Pure functions, so that Node can test them. They throw a TranslatedError with a message for the user if the text
+// doesn't fit the command.
 
+import { TranslatedError } from "../utilities/app/TranslatedError.ts";
 import { type Eol, eolText } from "./Text.ts";
 
 export type TextCommand =
@@ -72,7 +73,7 @@ const removeDuplicates = (text: string, eol: Eol) => {
 /** Wraps long lines at spaces, or in the middle of a word that is longer than a line. Keeps the indentation. */
 export const wrapLines = (text: string, eol: Eol, width: number) => {
     if (!Number.isInteger(width) || width < 1) {
-        throw new Error("The width must be a whole number larger than zero");
+        throw new TranslatedError("wrapWidthInvalid", {}, "The width must be a whole number larger than zero");
     }
     const { lines, ended } = linesOf(text);
     const wrapped: string[] = [];
@@ -118,7 +119,8 @@ export const formatJson = (text: string, eol: Eol, indent: string | undefined) =
     try {
         JSON.parse(text);
     } catch (error) {
-        throw new Error(`The text isn't valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new TranslatedError("jsonInvalid", { reason }, `The text isn't valid JSON: ${reason}`);
     }
     const tokens = text.match(/"(?:[^"\\]|\\.)*"|[{}[\]:,]|[^\s{}[\]:,"]+/g) ?? [];
     if (indent === undefined) {
@@ -160,9 +162,9 @@ const tokenizeXml = (text: string): XmlToken[] => {
     const tokens: XmlToken[] = [];
     const open: string[] = [];
     let position = 0;
-    const fail = (message: string): never => {
+    const fail = (key: string, params: Record<string, string>, message: string): never => {
         const line = text.slice(0, position).split(/\r\n|\r|\n/).length;
-        throw new Error(`The text isn't valid XML: ${message} on line ${line}`);
+        throw new TranslatedError(key, { ...params, line }, `The text isn't valid XML: ${message} on line ${line}`);
     };
     while (position < text.length) {
         if (text[position] !== "<") {
@@ -181,7 +183,7 @@ const tokenizeXml = (text: string): XmlToken[] => {
         if (special !== undefined) {
             const end = text.indexOf(special[1], position + special[0].length);
             if (end === -1) {
-                fail(`${special[0]} isn't closed`);
+                fail("xmlNotClosed", { markup: special[0] }, `${special[0]} isn't closed`);
             }
             const stop = end + special[1].length;
             const kind = special[0] === "<![CDATA[" ? "text" : "other";
@@ -203,7 +205,7 @@ const tokenizeXml = (text: string): XmlToken[] => {
                 }
             }
             if (end >= text.length) {
-                fail("<! isn't closed");
+                fail("xmlNotClosed", { markup: "<!" }, "<! isn't closed");
             }
             tokens.push({ kind: "other", text: text.slice(position, end + 1) });
             position = end + 1;
@@ -212,13 +214,13 @@ const tokenizeXml = (text: string): XmlToken[] => {
         // A tag. A > may be inside a quoted attribute value.
         const tag = /^<\/?[^\s/>"']+(?:\s+[^\s=/>"']+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*\/?>/.exec(text.slice(position));
         if (tag === null) {
-            fail("a tag isn't valid");
+            fail("xmlTagInvalid", {}, "a tag isn't valid");
         }
         const value = (tag as RegExpExecArray)[0];
         const name = /^<\/?([^\s/>]+)/.exec(value)?.[1] ?? "";
         if (value.startsWith("</")) {
             if (open.pop() !== name) {
-                fail(`</${name}> doesn't close the element that is open`);
+                fail("xmlWrongClose", { name }, `</${name}> doesn't close the element that is open`);
             }
             tokens.push({ kind: "close", text: value, name });
         } else if (value.endsWith("/>")) {
@@ -230,11 +232,12 @@ const tokenizeXml = (text: string): XmlToken[] => {
         position += value.length;
     }
     if (open.length > 0) {
-        fail(`<${open[open.length - 1]}> isn't closed`);
+        const name = open[open.length - 1];
+        fail("xmlElementNotClosed", { name }, `<${name}> isn't closed`);
     }
     if (!tokens.some(token => token.kind === "open" || token.kind === "empty")) {
         position = 0;
-        fail("it has no elements");
+        fail("xmlNoElements", {}, "it has no elements");
     }
     return tokens;
 };
@@ -289,7 +292,7 @@ export const decodeBase64 = (text: string) => {
         const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
         return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
-        throw new Error("The text isn't Base64 of UTF-8 text");
+        throw new TranslatedError("base64Invalid", {}, "The text isn't Base64 of UTF-8 text");
     }
 };
 

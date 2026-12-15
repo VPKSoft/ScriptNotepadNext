@@ -14,7 +14,7 @@ import {
 } from "../../editor/SearchBackend";
 import { TabSearch, type TabSearchState } from "../../editor/TabSearch";
 import type { Workspace } from "../../editor/Workspace";
-import type { LocalizeFunction } from "../../localization/Localization";
+import { errorText, type LocalizeFunction } from "../../localization/Localization";
 import type { monaco } from "../../utilities/app/Monaco";
 import type { useNotify } from "../../utilities/app/Notify";
 
@@ -124,7 +124,10 @@ export const useSearch = ({ editor, workspace, activePath, notify, translate, co
     const input = React.useRef<HTMLDivElement>(null);
 
     const change = React.useCallback((changed: Partial<SearchForm>) => setForm(old => ({ ...old, ...changed })), []);
-    const onError = React.useCallback((error: unknown) => notify("error", String(error), 10), [notify]);
+    const onError = React.useCallback(
+        (error: unknown) => notify("error", errorText(error, translate), 10),
+        [notify, translate]
+    );
 
     React.useEffect(() => {
         void searchBackend

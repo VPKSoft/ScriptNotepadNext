@@ -11,7 +11,7 @@ use tokio::fs;
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
-    /// The current application locale used by the i18next library
+    /// The language of the user interface, e.g. "fi"; empty for the language of the system.
     locale: String,
     /// A value indicating whether the plugin-window-state should be used to remember the previous window state.
     save_window_state: bool,
@@ -41,7 +41,7 @@ pub struct AppConfig {
 impl ::std::default::Default for AppConfig {
     fn default() -> Self {
         Self {
-            locale: "en".to_string(),
+            locale: String::new(),
             save_window_state: true,
             error: false,
             error_message: "".to_string(),
@@ -116,7 +116,10 @@ pub async fn set_app_config(cfg_path: &str, mut config: AppConfig) -> bool {
     config.error_message = String::new();
 
     match serde_json::to_string(&config) {
-        Ok(v) => fs::write(cfg_path, v).await.is_ok(),
+        // Atomically, so that a crash or a reader never sees a half-written file.
+        Ok(v) => {
+            notepad_storage::write_atomic(std::path::Path::new(cfg_path), v.as_bytes()).is_ok()
+        }
         Err(_) => false,
     }
 }

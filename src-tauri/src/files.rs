@@ -14,7 +14,7 @@ use serde::Serialize;
 use tauri::State;
 use uuid::Uuid;
 
-use crate::session::{CommandResult, Sessions};
+use crate::session::{CommandError, CommandResult, Sessions};
 
 /// Tells the user interface that [`files_take_pending`] has something.
 #[cfg(desktop)]
@@ -140,7 +140,11 @@ pub fn file_open(
 
     let size = std::fs::metadata(&path).map_err(describe(&path))?.len();
     if size > TOO_LARGE {
-        return Err(format!("{path}: the file is too large to open"));
+        return Err(CommandError::translated(
+            "fileTooLargeToOpen",
+            [("path", path.clone())],
+            format!("{path}: the file is too large to open"),
+        ));
     }
     if size > LARGE && !confirmed {
         return Ok(OpenResult::Large { size });
@@ -260,7 +264,11 @@ pub struct FileText {
 pub fn file_read_text(path: String, encoding: Option<Encoding>) -> CommandResult<FileText> {
     let size = std::fs::metadata(&path).map_err(describe(&path))?.len();
     if size > LARGE {
-        return Err(format!("{path}: the file is too large to compare"));
+        return Err(CommandError::translated(
+            "fileTooLargeToCompare",
+            [("path", path.clone())],
+            format!("{path}: the file is too large to compare"),
+        ));
     }
     let (bytes, _) = file::read(Path::new(&path)).map_err(describe(&path))?;
     let decoded = text::decode(&bytes, encoding);
@@ -280,7 +288,7 @@ pub fn file_keep(id: Uuid, sessions: State<'_, Sessions>) -> CommandResult<Sessi
     let stamp = match file::read(Path::new(&path)) {
         Ok((_, stamp)) => Some(stamp),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(describe(&path)(error)),
+        Err(error) => return Err(describe(&path)(error).into()),
     };
     sessions.change(|store| store.set_stamp(id, stamp, true))
 }
@@ -352,7 +360,13 @@ fn file_version(path: String, stamp: Stamp, decoded: &Decoded) -> FileVersion {
 fn canonical(path: &str) -> CommandResult<String> {
     let canonical: PathBuf = dunce::canonicalize(path).map_err(describe(path))?;
     let canonical = canonical.into_os_string().into_string();
-    canonical.map_err(|_| format!("{path}: the name isn't valid Unicode"))
+    canonical.map_err(|_| {
+        CommandError::translated(
+            "fileNameNotUnicode",
+            [("path", path.to_string())],
+            format!("{path}: the name isn't valid Unicode"),
+        )
+    })
 }
 
 fn title(path: &str) -> String {

@@ -128,7 +128,9 @@ impl CsharpHost {
         let Some(executable) = &self.executable else {
             let message =
                 "The C# add-on isn't installed. Build it with \"npm run build-csharp-host\".";
-            return Err(Failure::new(FailureKind::NoRuntime, message));
+            return Err(
+                Failure::new(FailureKind::NoRuntime, message).translated("csharpHostMissing", [])
+            );
         };
         let mut child = command(&executable.to_string_lossy())
             .stdin(Stdio::piped())
@@ -239,11 +241,11 @@ impl CsharpHost {
             Some("entry") => FailureKind::Entry,
             _ => FailureKind::Runtime,
         };
+        // Roslyn's messages are in English, as Roslyn has no Finnish.
         Err(Failure {
-            kind,
-            message: response.message.unwrap_or_default(),
             errors: response.errors,
             line: response.line,
+            ..Failure::new(kind, response.message.unwrap_or_default())
         })
     }
 }
@@ -261,14 +263,15 @@ fn stopped(running: &Running) -> Failure {
     if errors.contains(".NET") && (errors.contains("install") || errors.contains("Install")) {
         let message =
             format!("The C# scripts need the .NET 10 runtime. Download it from {DOWNLOAD}");
-        return Failure::new(FailureKind::NoRuntime, message);
+        return Failure::new(FailureKind::NoRuntime, message)
+            .translated("dotnetMissing", [("url", DOWNLOAD.to_string())]);
     }
-    let message = if errors.is_empty() {
-        "The C# host stopped".to_string()
+    if errors.is_empty() {
+        Failure::new(FailureKind::Start, "The C# host stopped").translated("csharpHostStopped", [])
     } else {
-        format!("The C# host stopped: {errors}")
-    };
-    Failure::new(FailureKind::Start, message)
+        Failure::new(FailureKind::Start, format!("The C# host stopped: {errors}"))
+            .translated("csharpHostStoppedErrors", [("errors", errors)])
+    }
 }
 
 fn receive(
@@ -288,17 +291,20 @@ fn receive(
             Err(RecvTimeoutError::Timeout) => {}
         }
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-            return Err(Failure::new(
-                FailureKind::Cancelled,
-                "The script was stopped",
-            ));
+            return Err(
+                Failure::new(FailureKind::Cancelled, "The script was stopped")
+                    .translated("scriptStopped", []),
+            );
         }
         if started.elapsed() >= timeout {
             let message = format!(
                 "The script didn't finish in {} seconds, so it was stopped",
                 timeout.as_secs()
             );
-            return Err(Failure::new(FailureKind::Timeout, message));
+            return Err(Failure::new(FailureKind::Timeout, message).translated(
+                "scriptTimeout",
+                [("seconds", timeout.as_secs().to_string())],
+            ));
         }
     }
 }

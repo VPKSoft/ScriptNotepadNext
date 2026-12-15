@@ -395,7 +395,7 @@ pub fn search_list(
         };
         match folder::walk(&folder, &cancel, visit, |error| results.error(error)) {
             Ok(()) | Err(Error::Cancelled) => {}
-            Err(error) => return Err(describe(error)),
+            Err(error) => return Err(describe(error).into()),
         }
     }
 
@@ -543,7 +543,8 @@ pub fn search_history_load(app: AppHandle) -> CommandResult<serde_json::Value> {
 #[tauri::command(async)]
 pub fn search_history_save(history: serde_json::Value, app: AppHandle) -> CommandResult<()> {
     let bytes = history.to_string().into_bytes();
-    notepad_storage::write_atomic(&self::history(&app)?, &bytes).map_err(|error| error.to_string())
+    notepad_storage::write_atomic(&self::history(&app)?, &bytes)
+        .map_err(|error| error.to_string().into())
 }
 
 fn history(app: &AppHandle) -> CommandResult<PathBuf> {

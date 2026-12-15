@@ -2,7 +2,7 @@ import { open as openUrl } from "@tauri-apps/plugin-shell";
 import { Button, notification } from "antd";
 import * as React from "react";
 import type { ScriptTarget, Workspace } from "../../editor/Workspace";
-import type { LocalizeFunction } from "../../localization/Localization";
+import { errorText, type LocalizeFunction } from "../../localization/Localization";
 import {
     type Failure,
     type RunResult,
@@ -41,9 +41,9 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                 JSON.stringify(previous) === JSON.stringify(list.scripts) ? previous : list.scripts
             );
         } catch (error) {
-            api.error({ title: String(error), duration: 0 });
+            api.error({ title: errorText(error, translate), duration: 0 });
         }
-    }, [api]);
+    }, [api, translate]);
 
     React.useEffect(() => {
         void refresh();
@@ -64,7 +64,8 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
 
     const showFailure = React.useCallback(
         (script: Script, failure: Failure) => {
-            const { kind, errors, line, message } = failure;
+            const { kind, errors, line } = failure;
+            const message = errorText(failure, translate);
             const { name } = script;
             if (kind === "cancelled") {
                 return;
@@ -169,7 +170,7 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                     api.warning({ title: translate("scriptTextChanged", undefined, { name }), duration: 10 });
                 }
             } catch (error) {
-                api.error({ title: name, description: String(error), duration: 0 });
+                api.error({ title: name, description: errorText(error, translate), duration: 0 });
             } finally {
                 clearTimeout(timer);
                 api.destroy(RUNNING_KEY);
@@ -221,7 +222,7 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                             text: runTextCommand(command, target.text, { ...options, eol: target.eol }),
                         };
                     } catch (error) {
-                        const message = error instanceof Error ? error.message : String(error);
+                        const message = errorText(error, translate);
                         return { kind: "failed", failure: { kind: "runtime", message, errors: [], line: null } };
                     }
                 },
@@ -238,15 +239,15 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                 await refresh();
                 workspace.current?.openFiles([path]);
             } catch (error) {
-                api.error({ title: String(error), duration: 0 });
+                api.error({ title: errorText(error, translate), duration: 0 });
             }
         },
-        [api, refresh, workspace]
+        [api, refresh, workspace, translate]
     );
 
     const openFolder = React.useCallback(() => {
-        scriptBackend.openFolder().catch(error => api.error({ title: String(error), duration: 0 }));
-    }, [api]);
+        scriptBackend.openFolder().catch(error => api.error({ title: errorText(error, translate), duration: 0 }));
+    }, [api, translate]);
 
     return { scripts, folder, refresh, run, runText, create, openFolder, contextHolder };
 };

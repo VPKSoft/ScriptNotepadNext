@@ -29,6 +29,10 @@ Ctrl+1 to Ctrl+5 (Edit → Mark) colour every occurrence of the selected text, o
 
 View → Compare shows the differences between the tab and the tab on its right or left, between the tab and its file on the disk, or between two files. The menu of a tab compares it with the active tab. F7 and Shift+F7 go from one difference to the next, and Esc closes the comparison.
 
+## Languages
+
+The program is in English and Finnish. By default it uses the language of the system, and Preferences can choose one.
+
 ## Versions
 
 The program follows [semantic versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md). `npm run new-version -- minor` (or `major`, `patch`, `prerelease`, or a version such as `1.0.0`) changes the version everywhere, and `npm run version-check` checks that it is the same everywhere. Releases are tagged `v1.2.3`.

@@ -533,3 +533,17 @@ The old program marked all occurrences of the selection with five styles (Ctrl+1
 Differences: the colours can't be changed yet, and the importer doesn't read the old mark colours. The editor's context menu has no marks.
 
 `scripts/test-marks.mjs` tests the shortcuts, the word at the cursor, a selection, case, edits, tab switches, replacing and clearing a style, clearing all, nothing to mark, and "Mark all". It found that keys sent to Monaco's textarea are ignored in Monaco 0.58: the keys go to `.native-edit-context`.
+
+### Finnish user interface
+
+The texts of the program were already in both languages. What wasn't:
+
+- **Errors.** Errors the user can meet now carry the name of a message, its parameters and the English text: files too large, a missing script or program, a script's exit code or timeout, the missing .NET runtime or C# add-on, and the errors of the Text commands. The user interface translates them with `errorText()`. Errors from the system are already in its language; Roslyn and the TypeScript compiler have no Finnish.
+- **antd's own texts** follow the language.
+- **Monaco** has no Finnish, and its texts are fixed when it loads. Its right-click menu is replaced by the program's own (undo, redo, cut, copy, paste, select all, marks, comment), and Go to line by a dialog that only accepts the lines there are. The F1 command palette is still in English.
+- **The language of the system** is used until one is chosen in Preferences, which names the languages in themselves ("Suomi", "English").
+- The Edit menu has Cut, Copy and Paste, as the old program had.
+
+Found while testing: the settings file was written in place, so a crash or a reader at the wrong moment saw it half written. It is now written atomically.
+
+`tests/Localization.test.ts` keeps the languages complete. `scripts/test-finnish.mjs` checks the menus, the right-click menu, Go to line, a TypeScript and a Rust error in Finnish, and the language of the system with WebView2's `--lang`. Cut, copy and paste through the menus aren't tested automatically, because the test would replace the user's clipboard.

@@ -1,5 +1,6 @@
 //! Commands for the open tabs. The contents are kept by the `notepad_storage` crate.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -19,7 +20,58 @@ const CLOSED_TABS: usize = 100;
 #[derive(Default)]
 pub struct Sessions(Mutex<Option<Store>>);
 
-pub type CommandResult<T> = Result<T, String>;
+pub type CommandResult<T> = Result<T, CommandError>;
+
+/// The error of a command, for the user interface.
+///
+/// Most errors are shown as they are: they come from the system, which uses the user's language,
+/// or shouldn't happen. A [`CommandError::Translated`] one has a name in `messages.json`, so the
+/// user interface shows it in the user's language; `message` is the same in English.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum CommandError {
+    Text(String),
+    Translated {
+        key: &'static str,
+        params: BTreeMap<&'static str, String>,
+        message: String,
+    },
+}
+
+impl CommandError {
+    pub fn translated<const N: usize>(
+        key: &'static str,
+        params: [(&'static str, String); N],
+        message: String,
+    ) -> Self {
+        Self::Translated {
+            key,
+            params: params.into_iter().collect(),
+            message,
+        }
+    }
+}
+
+/// The English text, e.g. for a message that includes the error.
+impl std::fmt::Display for CommandError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Text(message) | Self::Translated { message, .. } => f.write_str(message),
+        }
+    }
+}
+
+impl From<String> for CommandError {
+    fn from(text: String) -> Self {
+        Self::Text(text)
+    }
+}
+
+impl From<&str> for CommandError {
+    fn from(text: &str) -> Self {
+        Self::Text(text.to_string())
+    }
+}
 
 #[derive(Serialize)]
 pub struct OpenedSession {
@@ -40,7 +92,7 @@ impl Sessions {
     ) -> CommandResult<T> {
         let mut guard = self.guard();
         let store = guard.as_mut().ok_or("No session is open")?;
-        action(store).map_err(|e| e.to_string())
+        action(store).map_err(|e| e.to_string().into())
     }
 
     pub fn change(
@@ -58,7 +110,10 @@ pub fn data_dir(app: &AppHandle) -> CommandResult<PathBuf> {
     match std::env::var_os(DATA_DIR_VARIABLE) {
         Some(path) => Ok(PathBuf::from(path)),
         // Not the roaming folder: the contents can be large and belong to this computer.
-        None => app.path().app_local_data_dir().map_err(|e| e.to_string()),
+        None => app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| e.to_string().into()),
     }
 }
 
@@ -197,5 +252,5 @@ fn header<T: std::str::FromStr>(request: &Request<'_>, name: &str) -> CommandRes
         .headers()
         .get(name)
         .and_then(|value| value.to_str().ok()?.parse().ok())
-        .ok_or_else(|| format!("The header {name} is missing or invalid"))
+        .ok_or_else(|| format!("The header {name} is missing or invalid").into())
 }

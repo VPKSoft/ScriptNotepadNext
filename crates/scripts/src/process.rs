@@ -42,10 +42,10 @@ pub(crate) fn wait(
         if cancel.load(Ordering::Relaxed) {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(Failure::new(
-                FailureKind::Cancelled,
-                "The script was stopped",
-            ));
+            return Err(
+                Failure::new(FailureKind::Cancelled, "The script was stopped")
+                    .translated("scriptStopped", []),
+            );
         }
         if started.elapsed() >= timeout {
             let _ = child.kill();
@@ -54,7 +54,10 @@ pub(crate) fn wait(
                 "The script didn't finish in {} seconds, so it was stopped",
                 timeout.as_secs()
             );
-            return Err(Failure::new(FailureKind::Timeout, message));
+            return Err(Failure::new(FailureKind::Timeout, message).translated(
+                "scriptTimeout",
+                [("seconds", timeout.as_secs().to_string())],
+            ));
         }
         thread::sleep(POLL);
     }
@@ -76,10 +79,10 @@ pub fn run_command(
     cancel: &AtomicBool,
 ) -> Result<String, Failure> {
     let Some((program, arguments)) = parts.split_first() else {
-        return Err(Failure::new(
-            FailureKind::Start,
-            "The script has no command",
-        ));
+        return Err(
+            Failure::new(FailureKind::Start, "The script has no command")
+                .translated("scriptNoCommand", []),
+        );
     };
     let program = expand(program, script, file);
     let mut command = command(&program);
@@ -93,12 +96,15 @@ pub fn run_command(
         command.current_dir(folder);
     }
     let mut child = command.spawn().map_err(|error| {
-        let message = if error.kind() == std::io::ErrorKind::NotFound {
-            format!("The program {program} wasn't found. Install it, or change the command in the script's JSON file.")
+        if error.kind() == std::io::ErrorKind::NotFound {
+            Failure::new(
+                FailureKind::Start,
+                format!("The program {program} wasn't found. Install it, or change the command in the script's JSON file."),
+            )
+            .translated("programNotFound", [("program", program.clone())])
         } else {
-            format!("{program}: {error}")
-        };
-        Failure::new(FailureKind::Start, message)
+            Failure::new(FailureKind::Start, format!("{program}: {error}"))
+        }
     })?;
 
     // Writing and reading in their own threads, so that a full pipe can't stop the other side.
@@ -131,12 +137,20 @@ pub fn run_command(
         let code = status
             .code()
             .map_or_else(|| "a signal".into(), |code| code.to_string());
-        let message = if errors.is_empty() {
-            format!("The script ended with the exit code {code}")
+        let failure = if errors.is_empty() {
+            Failure::new(
+                FailureKind::Runtime,
+                format!("The script ended with the exit code {code}"),
+            )
+            .translated("scriptExitCode", [("code", code)])
         } else {
-            format!("The script ended with the exit code {code}: {errors}")
+            Failure::new(
+                FailureKind::Runtime,
+                format!("The script ended with the exit code {code}: {errors}"),
+            )
+            .translated("scriptExitCodeErrors", [("code", code), ("errors", errors)])
         };
-        return Err(Failure::new(FailureKind::Runtime, message));
+        return Err(failure);
     }
     String::from_utf8(output).map_err(|_| {
         Failure::new(

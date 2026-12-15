@@ -155,5 +155,11 @@
     "clearMarkStyle": "Poista tyylin merkinnät",
     "searchMarks": "Haun merkinnät",
     "clearMarks": "Poista kaikki merkinnät",
-    "markAll": "Merkitse kaikki"
+    "markAll": "Merkitse kaikki",
+    "systemLanguage": "Järjestelmän kieli",
+    "cut": "Leikkaa",
+    "copy": "Kopioi",
+    "paste": "Liitä",
+    "lineNumber": "Siirry riville",
+    "lineRange": "Rivi 1–{{last}}"
 }

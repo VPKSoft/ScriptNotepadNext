@@ -13,7 +13,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
-- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, and `node scripts/test-marks.mjs` for marks. All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, `node scripts/test-marks.mjs` for marks, and `node scripts/test-finnish.mjs` for the user interface in Finnish (the `browser` option of `start` sets the language of the system). All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
 - `npm run build-csharp-host`: builds the C# script host into `target/csharp-host` (needs the .NET 10 SDK). `tauri build` runs it; `cargo test` skips the C# tests if it hasn't been built.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - `npm run version-check`: checks that every copy of the version is the same. `npm run new-version -- <major|minor|patch|premajor|preminor|prepatch|prerelease|1.2.3> [id]` changes it and moves the Unreleased part of `CHANGELOG.md` under it; it doesn't commit or tag.
@@ -131,8 +131,12 @@ Shortcuts are in the `shortcuts` map of `App.tsx`; a script's own shortcut must 
 ### Localization
 
 - Strings are in `src/localization/{en,fi}/{ui,messages,settings}.json`. Add each key to both languages. `useTranslate` searches all three files without a namespace prefix, so keys must be unique across them; valid keys are typed from the English files.
-- A new language or file must be registered in `Localization.ts` (`localizationResources`, and `currentLocales` for languages).
-- Backend localization is optional and not set up; `src/localization/rust_i18n_transform` (a separate npm package) converts the JSON files for the `rust-i18n` crate.
+- A new language or file must be registered in `Localization.ts` (`localizationResources`, `isLocale`, and `currentLocales` with the language's own name), and in `AntdThemeContext.tsx` for antd's own texts.
+- An empty `locale` setting (the default) follows the language of the system: `systemLocale()` takes the first of `navigator.languages` the program has, else English.
+- Errors the user can meet carry the name of a message in `messages.json`: Rust's `CommandError::translated` and `Failure::translated`, TypeScript's `TranslatedError` and `translatable`. `errorText()` shows any error in the user's language; use it wherever an error is shown. Errors from the system are already in its language, and internal ones stay in English. Roslyn and the TypeScript compiler have no Finnish, so script errors are in English.
+- `tests/Localization.test.ts` checks that every language has the same texts and `{{parameters}}`, and that the names the code sends exist. TypeScript checks the names given to `translate()`.
+- Monaco has no Finnish, so its context menu is off (`contextmenu: false`); `EditorPage.tsx` has its own (`editorMenu`) and its own Go to line dialog. Monaco's F1 command palette is still in English.
+- `rust_i18n_transform` is unused: the backend sends message names instead of translating.
 
 ### Theming
 

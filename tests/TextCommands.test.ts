@@ -60,6 +60,8 @@ test("XML is formatted and checked", () => {
     assert.equal(run("xmlPretty", "<a><![CDATA[<x>]]></a>"), "<a><![CDATA[<x>]]></a>");
     assert.throws(() => run("xmlPretty", "<a><b></a>"), /isn't valid XML: <\/a> doesn't close/);
     assert.throws(() => run("xmlPretty", "<a>\n<b>"), /<b> isn't closed on line 2/);
+    // The user interface translates the message by its name.
+    assert.throws(() => run("xmlPretty", "<a>\n<b>"), { key: "xmlElementNotClosed", params: { name: "b", line: 2 } });
     assert.throws(() => run("xmlCompact", '{"a": 1}'), /no elements/);
 });
 

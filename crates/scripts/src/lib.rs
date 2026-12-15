@@ -7,6 +7,7 @@
 //!
 //! TypeScript scripts run in the user interface, in a web worker.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -53,6 +54,12 @@ pub struct Failure {
     pub errors: Vec<ScriptError>,
     /// The line of the script where a runtime error happened, if known.
     pub line: Option<u32>,
+    /// The name of the message in `messages.json` of the user interface, which shows it in the user's
+    /// language with `params`. `message` is the same in English.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<&'static str>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: BTreeMap<&'static str, String>,
 }
 
 impl Failure {
@@ -62,7 +69,20 @@ impl Failure {
             message: message.into(),
             errors: Vec::new(),
             line: None,
+            key: None,
+            params: BTreeMap::new(),
         }
+    }
+
+    /// Gives the message a name in `messages.json`, so that the user interface can translate it.
+    pub fn translated<const N: usize>(
+        mut self,
+        key: &'static str,
+        params: [(&'static str, String); N],
+    ) -> Self {
+        self.key = Some(key);
+        self.params = params.into_iter().collect();
+        self
     }
 }
 

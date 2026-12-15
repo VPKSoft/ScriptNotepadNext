@@ -24,6 +24,9 @@ export type Failure = {
     errors: ScriptError[];
     /** The line of the script where a runtime error happened. */
     line: number | null;
+    /** The message in `messages.json`, if it has one; `message` is the same in English. */
+    key?: string;
+    params?: Record<string, unknown>;
 };
 
 export type RunResult = { kind: "done"; text: string } | { kind: "failed"; failure: Failure };

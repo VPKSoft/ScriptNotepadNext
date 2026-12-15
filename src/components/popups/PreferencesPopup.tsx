@@ -75,7 +75,7 @@ const PreferencesPopupComponent = ({
     // Save the locale Lookup value into the internal state.
     const onLocaleValueChanged = React.useCallback(
         (value: string) => {
-            const valueNew = value as Locales;
+            const valueNew = value as Locales | "";
             setSettingsInternal({ ...settingsInternal, locale: valueNew });
         },
         [settingsInternal]
@@ -132,7 +132,7 @@ const PreferencesPopupComponent = ({
                             <td>
                                 <Select //
                                     className="Select-width"
-                                    options={currentLocales}
+                                    options={[{ code: "", name: translate("systemLanguage") }, ...currentLocales]}
                                     fieldNames={{ label: "name", value: "code" }}
                                     onChange={onLocaleValueChanged}
                                     value={settingsInternal.locale}

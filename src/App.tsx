@@ -15,7 +15,7 @@ import type { CommonProps } from "./components/Types";
 import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
 import { useSaveAndClose } from "./hooks/UseSaveAndClose";
 import { useWindowStateSaver } from "./hooks/UseWindowStateListener";
-import { useTranslate } from "./localization/Localization";
+import { errorText, useTranslate } from "./localization/Localization";
 import { AppMenu } from "./menu/AppMenu";
 import { AppMenuToolbar } from "./menu/AppMenuToolbar";
 import { appMenuItems, type MenuKeys } from "./menu/MenuItems";
@@ -150,7 +150,7 @@ const App = ({ className }: AppProps) => {
         async (error: unknown): Promise<boolean> =>
             await modal.confirm({
                 title: translate("closeSaveFailed"),
-                content: translate("closeSaveFailedInfo", undefined, { error: String(error) }, false),
+                content: translate("closeSaveFailedInfo", undefined, { error: errorText(error, translate) }, false),
                 okText: translate("closeAnyway"),
                 okButtonProps: { danger: true },
                 cancelText: translate("cancel"),
