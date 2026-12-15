@@ -9,9 +9,12 @@ import type { TabInfo } from "../../editor/Backend";
 import { type Question, Workspace, type WorkspaceOptions, type WorkspaceState } from "../../editor/Workspace";
 import { type LocalizeFunction, useTranslate } from "../../localization/Localization";
 import type { MenuKeys } from "../../menu/MenuItems";
+import type { Script, ScriptTemplate } from "../../scripts/ScriptBackend";
+import type { TextCommand } from "../../scripts/TextCommands";
 import { monaco } from "../../utilities/app/Monaco";
 import type { useNotify } from "../../utilities/app/Notify";
 import type { Settings } from "../../utilities/app/Settings";
+import { useScripts } from "../scripts/UseScripts";
 import { SearchPanel } from "../search/SearchPanel";
 import { SearchResults } from "../search/SearchResults";
 import { useSearch } from "../search/UseSearch";
@@ -50,10 +53,29 @@ type EditorPageProps = {
     notify: ReturnType<typeof useNotify>[1];
     /** The list of the files used last has changed. */
     onRecentFiles: (paths: string[]) => void;
+    /** The list of scripts has changed. */
+    onScripts: (scripts: Script[]) => void;
     ref?: React.Ref<EditorHandle>;
 } & CommonProps;
 
-type NameDialog = { kind: "newSession" | "renameSession" | "renameTab"; name: string; tab?: string };
+/** A dialog that asks for a name, or the width of wrapped lines. */
+type NameDialog = {
+    kind: "newSession" | "renameSession" | "renameTab" | "newScript" | "wrapWidth";
+    name: string;
+    tab?: string;
+    template?: ScriptTemplate;
+};
+
+const DEFAULT_WRAP_WIDTH = "80";
+
+const newScripts: Partial<Record<MenuKeys, ScriptTemplate>> = {
+    newCsharpTextScriptMenu: "csharpText",
+    newCsharpLinesScriptMenu: "csharpLines",
+    newTypeScriptScriptMenu: "typescript",
+    newCommandScriptMenu: "command",
+};
+
+const validWidth = (text: string) => /^\d+$/.test(text.trim()) && Number(text) > 0;
 
 const questionTexts = (question: Question, translate: LocalizeFunction) => {
     const { title } = question;
@@ -79,7 +101,15 @@ const questionTexts = (question: Question, translate: LocalizeFunction) => {
     }
 };
 
-const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFiles, ref }: EditorPageProps) => {
+const EditorPageComponent = ({
+    className,
+    darkMode,
+    settings,
+    notify,
+    onRecentFiles,
+    onScripts,
+    ref,
+}: EditorPageProps) => {
     const { translate } = useTranslate();
     const container = React.useRef<HTMLDivElement>(null);
     const workspace = React.useRef<Workspace>(null);
@@ -217,6 +247,37 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
         confirm: confirmSearch,
     });
 
+    const scripts = useScripts({ workspace, translate });
+    React.useEffect(() => {
+        onScripts(scripts.scripts);
+    }, [scripts.scripts, onScripts]);
+    // A saved script may have a new name or shortcut in its JSON file.
+    const folder = scripts.folder?.replace(/\\/g, "/").toLowerCase();
+    const savedScripts = session?.tabs
+        .filter(tab => folder !== undefined && tab.path?.replace(/\\/g, "/").toLowerCase().startsWith(`${folder}/`))
+        .map(tab => `${tab.path}:${tab.modified}`)
+        .join("\n");
+    // biome-ignore lint/correctness/useExhaustiveDependencies: refreshed when a script is saved.
+    React.useEffect(() => {
+        void scripts.refresh();
+    }, [savedScripts, scripts.refresh]);
+
+    const indent = settings.insert_spaces ? " ".repeat(settings.tab_size) : "\t";
+    const insertDateTime = React.useCallback(() => {
+        const selections = editor?.getSelections();
+        if (editor === undefined || selections === null || selections === undefined) {
+            return;
+        }
+        const text = new Date().toLocaleString();
+        editor.pushUndoStop();
+        editor.executeEdits(
+            "insertDateTime",
+            selections.map(range => ({ range, text, forceMoveMarkers: true }))
+        );
+        editor.pushUndoStop();
+        editor.focus();
+    }, [editor]);
+
     const recent = session?.recent;
     const recentKey = recent?.join("\n");
     // biome-ignore lint/correctness/useExhaustiveDependencies: the array is a new one after every change of any tab.
@@ -249,6 +310,24 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
                 workspace.current?.openFiles([key.slice("recent:".length)]);
                 return true;
             }
+            if (key.startsWith("script:")) {
+                void scripts.run(key.slice("script:".length));
+                return true;
+            }
+            if (key.startsWith("text:")) {
+                const command = key.slice("text:".length) as TextCommand;
+                if (command === "wrapLines") {
+                    setDialog({ kind: "wrapWidth", name: DEFAULT_WRAP_WIDTH });
+                } else {
+                    void scripts.runText(command, { indent, width: 0 });
+                }
+                return true;
+            }
+            const template = newScripts[key];
+            if (template !== undefined) {
+                setDialog({ kind: "newScript", name: "", template });
+                return true;
+            }
             const current = workspace.current;
             const commands: Partial<Record<MenuKeys, () => void>> = {
                 newTabMenu: () => void current?.addTab(),
@@ -270,11 +349,25 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
                 findInFilesMenu: () => search.show({ scope: "folder" }),
                 findNextMenu: () => void search.go(1),
                 findPreviousMenu: () => void search.go(-1),
+                insertDateTimeMenu: insertDateTime,
+                openScriptsFolderMenu: scripts.openFolder,
             };
             commands[key]?.();
             return commands[key] !== undefined;
         },
-        [editor, openFiles, deleteSession, session?.name, search.show, search.go]
+        [
+            editor,
+            openFiles,
+            deleteSession,
+            session?.name,
+            search.show,
+            search.go,
+            scripts.run,
+            scripts.runText,
+            scripts.openFolder,
+            indent,
+            insertDateTime,
+        ]
     );
 
     React.useImperativeHandle(
@@ -301,15 +394,22 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
         if (dialog === undefined || name === undefined || name.length === 0) {
             return;
         }
+        if (dialog.kind === "wrapWidth" && !validWidth(name)) {
+            return;
+        }
         setDialog(undefined);
-        if (dialog.kind === "newSession") {
+        if (dialog.kind === "wrapWidth") {
+            void scripts.runText("wrapLines", { indent, width: Number(name) });
+        } else if (dialog.kind === "newScript") {
+            void scripts.create(dialog.template ?? "csharpText", name);
+        } else if (dialog.kind === "newSession") {
             void workspace.current?.createSession(name);
         } else if (dialog.kind === "renameSession") {
             void workspace.current?.renameSession(name);
         } else if (dialog.tab !== undefined) {
             void workspace.current?.renameTab(dialog.tab, name);
         }
-    }, [dialog]);
+    }, [dialog, scripts.runText, scripts.create, indent]);
 
     const tabMenu = React.useCallback(
         (tab: TabInfo): MenuProps => {
@@ -367,6 +467,7 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
     return (
         <div className={classNames("EditorPage", className)}>
             {modalContext}
+            {scripts.contextHolder}
             <Tabs
                 type="editable-card"
                 size="small"
@@ -437,15 +538,18 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
                 title={translate(dialog?.kind ?? "newSession")}
                 okText={translate("ok")}
                 cancelText={translate("cancel")}
-                okButtonProps={{ disabled: dialog?.name.trim().length === 0 }}
+                okButtonProps={{
+                    disabled:
+                        dialog?.name.trim().length === 0 || (dialog?.kind === "wrapWidth" && !validWidth(dialog.name)),
+                }}
                 onOk={onDialogOk}
                 onCancel={() => setDialog(undefined)}
                 destroyOnHidden
             >
                 <Input
                     autoFocus
-                    aria-label={translate("name")}
-                    placeholder={translate("name")}
+                    aria-label={translate(dialog?.kind === "wrapWidth" ? "width" : "name")}
+                    placeholder={translate(dialog?.kind === "wrapWidth" ? "width" : "name")}
                     value={dialog?.name ?? ""}
                     onChange={e => setDialog(value => value && { ...value, name: e.target.value })}
                     onPressEnter={onDialogOk}

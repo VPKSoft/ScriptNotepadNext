@@ -8,6 +8,7 @@
         "build": "tsc && vite build",
         "preview": "vite preview",
         "tauri": "tauri",
+        "build-csharp-host": "dotnet publish csharp-host -c Release -o target/csharp-host --nologo",
         "test-release": "tauri build --no-bundle",
         "release": "tauri build",
         "lint": "biome lint && biome format && biome check",

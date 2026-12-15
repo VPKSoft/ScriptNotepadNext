@@ -13,7 +13,8 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
-- `node scripts/test-files.mjs`: the same for opening, saving and watching files, and `node scripts/test-search.mjs` for searching and replacing. All use `scripts/app-driver.mjs`.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, and `node scripts/test-scripts.mjs` for scripts and the Text menu. All use `scripts/app-driver.mjs`.
+- `npm run build-csharp-host`: builds the C# script host into `target/csharp-host` (needs the .NET 10 SDK). `tauri build` runs it; `cargo test` skips the C# tests if it hasn't been built.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
 
@@ -48,6 +49,17 @@ The user never has to save: everything typed is on disk within about four second
 - A match in the list of results is identified by the hash of the searched contents and its number. Replacing searches again and does nothing if the hash is different.
 - Tabs are changed with Monaco edits (`Workspace.replaceInTab`), and only files that aren't open are changed on the disk. `crates/documents/src/backup.rs` keeps their old contents for reverting.
 - `src/editor/TabSearch.ts` keeps the matches of the active tab up to date; `src/components/search/UseSearch.ts` has the state of the panel and the list.
+
+### Scripts
+
+A script gets the selected text, or all of the text of the active tab, with the line endings of the file, and returns the new text. `Workspace.scriptTarget` and `Workspace.applyScript` are the only way in and out: the result is one undoable edit, and it is dropped if the text changed while the script ran.
+
+- `crates/scripts` (no Tauri dependency) lists the scripts in `<data>/scripts`, creates new ones from `crates/scripts/templates`, and runs C# and command scripts. A JSON file beside a script may give `name`, `shortcut`, `command` and `input` ("text" or "lines"; the importer writes it).
+- C# scripts run in `csharp-host/`, a .NET 10 console program with Roslyn. It keeps the old entry points `ManipulateText.Evaluate(string)` and `ManipulateLineLines.Evaluate(List<string>)` and the old references, so the old scripts run unchanged. The protocol is one JSON object per line on stdin and stdout (see `Program.cs`). `CsharpHost` starts it on the first C# script, kills it on a timeout or Stop, and stops it after 5 idle minutes.
+- The host is found through `SCRIPTNOTEPAD_CSHARP_HOST`, the installed resources (`bundle.resources` in `tauri.conf.json`), or `csharp-host` next to or above the executable. `build.rs` creates an empty `target/csharp-host`, so the app builds without .NET.
+- Command scripts get the text on stdin and give the result on stdout; a non-zero exit code is an error. Changes in a script's open tab are used before they are saved (C# gets the code, commands run a copy).
+- TypeScript scripts run in the window: `src/scripts/TypeScriptRunner.ts` compiles them with Monaco's TypeScript worker and runs them in a Blob worker without network APIs. The CSP forbids `eval`, so the compiled code is part of the worker's source.
+- The Text menu's commands are pure functions in `src/scripts/TextCommands.ts`, tested in `tests/TextCommands.test.ts`. `src/components/scripts/UseScripts.tsx` runs both kinds and shows the errors.
 
 ### Importing from the old ScriptNotepad
 
@@ -87,7 +99,9 @@ The native title bar is disabled (`decorations: false`); `WindowTitle.tsx` draws
 
 ### Menu and toolbar
 
-`MenuItems.tsx` (menu) and `ToolbarItems.tsx` (toolbar) define the items. Both use the `MenuKeys` type, and their clicks all go to the `onMenuItemClick` switch in `App.tsx`. On mobile the menu is shown in a drawer.
+`MenuItems.tsx` (menu) and `ToolbarItems.tsx` (toolbar) define the items. Both use the `MenuKeys` type, and their clicks all go to the `onMenuItemClick` switch in `App.tsx`; what it doesn't handle goes to `EditorPage`'s `execute`. Generated items have keys with a prefix: `recent:<path>`, `script:<path>`, `text:<command>`. On mobile the menu is shown in a drawer.
+
+Shortcuts are in the `shortcuts` map of `App.tsx`; a script's own shortcut must have Ctrl or be a function key, and can't replace one of the app's. `App.css` works around an antd 6.7 style that made WebView2 skip the text of menu items with a shortcut.
 
 ### Localization
 

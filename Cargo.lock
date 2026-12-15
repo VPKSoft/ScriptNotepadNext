@@ -2528,6 +2528,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "notepad_scripts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "notepad_search"
 version = "0.1.0"
 dependencies = [
@@ -3603,6 +3612,7 @@ version = "0.1.0"
 dependencies = [
  "dunce",
  "notepad_documents",
+ "notepad_scripts",
  "notepad_search",
  "notepad_storage",
  "serde",

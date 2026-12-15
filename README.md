@@ -11,6 +11,16 @@ A cross-platform tabbed text editor that never asks to save
 - `npm run test-release` makes a release build without installers.
 - `npm run release` makes a release build with installers.
 
+## Scripts
+
+The Scripts menu runs the scripts in the `scripts` folder of the data folder on the selected text, or on the whole tab. Undo restores the text.
+
+- C# scripts (`.csx`) are written as in ScriptNotepad and need the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Building their host needs the .NET 10 SDK: `npm run build-csharp-host`.
+- TypeScript scripts (`.ts`) export a function that gets the text and returns the new text. They can't use files or the network.
+- Other scripts, such as `.ps1`, `.py` or `.sh`, get the text on their standard input and write the result to their standard output.
+
+A JSON file with the same name beside a script can give its name in the menu, a shortcut such as `"Ctrl+Shift+1"`, and the command that runs it, such as `["python", "{script}"]`.
+
 ## Importing from ScriptNotepad
 
 Close both programs, then run `scriptnotepad-import` (build it with `cargo build --release -p scriptnotepad_import`). It copies the sessions, open and closed tabs, recent files, search history, code snippets and some settings. The old data is only read. `--dry-run` shows what would be imported, and `--help` lists the other options.

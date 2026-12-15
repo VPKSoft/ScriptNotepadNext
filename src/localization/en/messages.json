@@ -31,5 +31,14 @@
     "skippedUnmappable": "skipped, because its encoding doesn't have the characters {{characters}}",
     "skippedMore": "Other skipped files: {{count}}",
     "selectFirst": "Select the text to search first.",
-    "skippedOpened": "skipped, because it was opened after the search"
+    "skippedOpened": "skipped, because it was opened after the search",
+    "scriptNoRuntime": "C# scripts can't be run",
+    "scriptErrorAt": "Line {{line}}, column {{column}}:",
+    "scriptMoreErrors": "Other errors: {{count}}",
+    "scriptLine": "Line {{line}}:",
+    "scriptHasErrors": "The script {{name}} has errors",
+    "scriptFailed": "{{name}} failed",
+    "scriptAlreadyRunning": "Another script is running. Wait for it, or stop it first.",
+    "scriptRunning": "Running {{name}}…",
+    "scriptTextChanged": "The text changed while {{name}} was running, so its result wasn't used."
 }

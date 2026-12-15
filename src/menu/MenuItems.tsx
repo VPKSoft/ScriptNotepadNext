@@ -1,9 +1,12 @@
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
     faArrowDown,
+    faArrowDownAZ,
     faArrowLeft,
     faArrowRight,
     faArrowUp,
+    faArrowUpZA,
+    faCalendarDays,
     faCircleQuestion,
     faClockRotateLeft,
     faCode,
@@ -11,10 +14,12 @@ import {
     faDoorOpen,
     faEye,
     faFile,
+    faFileCode,
     faFilePen,
     faFloppyDisk,
     faFolderOpen,
     faFolderTree,
+    faFont,
     faGear,
     faICursor,
     faIndent,
@@ -31,21 +36,31 @@ import {
     faRotate,
     faRotateLeft,
     faRotateRight,
+    faScroll,
     faSquare,
     faSquareCheck,
+    faTerminal,
     faTrash,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as React from "react";
 import type { LocalizeFunction } from "../localization/Localization";
+import type { Script } from "../scripts/ScriptBackend";
+import type { TextCommand } from "../scripts/TextCommands";
 import type { Settings } from "../utilities/app/Settings";
 import type { MenuItems } from "./AppMenu";
+
+const textItem = (localize: LocalizeFunction | undefined, command: TextCommand, label: string) => ({
+    key: `text:${command}` as const,
+    label: localize?.(command) ?? label,
+});
 
 export const appMenuItems = (
     localize: LocalizeFunction | undefined,
     recent: string[],
-    view: Pick<Settings, "word_wrap" | "show_whitespace" | "minimap">
+    view: Pick<Settings, "word_wrap" | "show_whitespace" | "minimap">,
+    scripts: Script[] = []
 ): MenuItems => [
     {
         key: "fileMenu",
@@ -224,6 +239,89 @@ export const appMenuItems = (
         ],
     },
     {
+        key: "textMenu",
+        label: localize?.("textMenu") ?? "Text",
+        icon: <FontAwesomeIcon icon={faFont as IconProp} />,
+        children: [
+            {
+                key: "sortMenu",
+                label: localize?.("sortMenu") ?? "Sort lines",
+                icon: <FontAwesomeIcon icon={faArrowDownAZ as IconProp} />,
+                children: [
+                    textItem(localize, "sortAscending", "Ascending"),
+                    textItem(localize, "sortDescending", "Descending"),
+                    textItem(localize, "sortAscendingOrdinal", "Ascending by character codes"),
+                    textItem(localize, "sortDescendingOrdinal", "Descending by character codes"),
+                ],
+            },
+            {
+                ...textItem(localize, "removeDuplicates", "Remove duplicate lines"),
+                icon: <FontAwesomeIcon icon={faArrowUpZA as IconProp} />,
+            },
+            textItem(localize, "wrapLines", "Wrap long lines…"),
+            { type: "divider" },
+            {
+                key: "jsonMenu",
+                label: "JSON",
+                icon: <FontAwesomeIcon icon={faCode as IconProp} />,
+                children: [
+                    textItem(localize, "jsonPretty", "Format"),
+                    textItem(localize, "jsonCompact", "To one line"),
+                ],
+            },
+            {
+                key: "xmlMenu",
+                label: "XML",
+                icon: <FontAwesomeIcon icon={faCode as IconProp} />,
+                children: [textItem(localize, "xmlPretty", "Format"), textItem(localize, "xmlCompact", "To one line")],
+            },
+            {
+                key: "base64Menu",
+                label: "Base64",
+                children: [
+                    textItem(localize, "base64Encode", "Text to Base64"),
+                    textItem(localize, "base64Decode", "Base64 to text"),
+                ],
+            },
+            { type: "divider" },
+            {
+                key: "insertDateTimeMenu",
+                label: localize?.("insertDateTime") ?? "Insert date and time",
+                icon: <FontAwesomeIcon icon={faCalendarDays as IconProp} />,
+            },
+        ],
+    },
+    {
+        key: "scriptsMenu",
+        label: localize?.("scriptsMenu") ?? "Scripts",
+        icon: <FontAwesomeIcon icon={faScroll as IconProp} />,
+        children: [
+            ...scripts.map(script => ({
+                key: `script:${script.path}`,
+                label: script.name,
+                icon: <FontAwesomeIcon icon={(script.language === "command" ? faTerminal : faFileCode) as IconProp} />,
+                extra: script.shortcut ?? undefined,
+            })),
+            ...(scripts.length > 0 ? [{ type: "divider" as const }] : []),
+            {
+                key: "newScriptMenu",
+                label: localize?.("newScript") ?? "New script",
+                icon: <FontAwesomeIcon icon={faPlus as IconProp} />,
+                children: [
+                    { key: "newCsharpTextScriptMenu", label: localize?.("newCsharpTextScript") ?? "C#, whole text" },
+                    { key: "newCsharpLinesScriptMenu", label: localize?.("newCsharpLinesScript") ?? "C#, lines" },
+                    { key: "newTypeScriptScriptMenu", label: "TypeScript" },
+                    { key: "newCommandScriptMenu", label: localize?.("newCommandScript") ?? "Command" },
+                ],
+            },
+            {
+                key: "openScriptsFolderMenu",
+                label: localize?.("openScriptsFolder") ?? "Open the scripts folder",
+                icon: <FontAwesomeIcon icon={faFolderOpen as IconProp} />,
+            },
+        ],
+    },
+    {
         key: "viewMenu",
         label: localize?.("viewMenu") ?? "View",
         icon: <FontAwesomeIcon icon={faEye as IconProp} />,
@@ -301,6 +399,21 @@ export const appMenuItems = (
 
 export type MenuKeys =
     | `recent:${string}`
+    | `script:${string}`
+    | `text:${TextCommand}`
+    | "textMenu"
+    | "sortMenu"
+    | "jsonMenu"
+    | "xmlMenu"
+    | "base64Menu"
+    | "insertDateTimeMenu"
+    | "scriptsMenu"
+    | "newScriptMenu"
+    | "newCsharpTextScriptMenu"
+    | "newCsharpLinesScriptMenu"
+    | "newTypeScriptScriptMenu"
+    | "newCommandScriptMenu"
+    | "openScriptsFolderMenu"
     | "openMenu"
     | "recentMenu"
     | "clearRecentMenu"

@@ -1,3 +1,4 @@
+import { type Eol, onlyEol, withEol } from "../scripts/Text.ts";
 import { monaco } from "../utilities/app/Monaco";
 import { AutoSaver } from "./AutoSaver";
 import {
@@ -21,6 +22,25 @@ const RETRY_DELAY = 5000;
 /** A larger file isn't loaded again without asking when another program changes it, e.g. a growing log. */
 const MAX_AUTOMATIC_RELOAD = 10_000_000;
 const REMEMBERED_REVISIONS = 100;
+
+/** The text that a script changes. */
+export type ScriptTarget = {
+    id: string;
+    range: monaco.IRange;
+    /** Whether the text is the selection; otherwise it is all of the text. */
+    selected: boolean;
+    /** With the line endings of the tab's file. */
+    text: string;
+    eol: Eol;
+    version: number;
+    path: string | undefined;
+    languageId: string;
+};
+
+const MARKER_OWNER = "script";
+
+/** Whether two paths are the same file. Windows and macOS mostly ignore the case. */
+const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
 
 type LoadedTab = {
     model: monaco.editor.ITextModel;
@@ -354,6 +374,140 @@ export class Workspace {
     /** Opens a file or activates its tab. Returns whether it succeeded. */
     showFile(path: string) {
         return this.enqueue(() => this.openFile(path));
+    }
+
+    // ----- Scripts -----
+
+    /** The text that a script changes: the selection in the active tab, or all of its text. */
+    scriptTarget(): ScriptTarget | undefined {
+        const id = this.shown;
+        const tab = this.find(id);
+        const model = this.editor.getModel();
+        if (id === undefined || tab === undefined || model === null) {
+            return undefined;
+        }
+        const selection = this.editor.getSelection();
+        const selected = selection !== null && !selection.isEmpty();
+        const range = selected ? selection : model.getFullModelRange();
+        return {
+            id,
+            range,
+            selected,
+            // Scripts get the line endings of the file, as in the old program.
+            text: withEol(model.getValueInRange(range), tab.eol),
+            eol: tab.eol,
+            version: model.getVersionId(),
+            path: tab.path ?? undefined,
+            languageId: model.getLanguageId(),
+        };
+    }
+
+    /**
+     * Replaces the text that a script changed so that it can be undone.
+     * @returns `false` if the text has changed after the script got it, so the result doesn't fit it.
+     */
+    async applyScript(target: ScriptTarget, text: string): Promise<boolean> {
+        let applied = false;
+        await this.enqueue(async () => {
+            const loaded = this.loaded.get(target.id);
+            const tab = this.find(target.id);
+            if (loaded === undefined || tab === undefined || loaded.model.getVersionId() !== target.version) {
+                return;
+            }
+            const { model } = loaded;
+            applied = true;
+            const newText = withEol(text, model.getEOL() === "\r\n" ? "crlf" : "lf");
+            if (model.getValueInRange(target.range) !== newText) {
+                const shown = this.shown === target.id;
+                const position = shown ? this.editor.getPosition() : null;
+                const start = model.getOffsetAt({
+                    lineNumber: target.range.startLineNumber,
+                    column: target.range.startColumn,
+                });
+                // The changed selection stays selected; otherwise the cursor stays where it was.
+                const after = () => {
+                    if (!target.selected) {
+                        const { lineNumber, column } = model.validatePosition(position ?? { lineNumber: 1, column: 1 });
+                        return new monaco.Selection(lineNumber, column, lineNumber, column);
+                    }
+                    const from = model.getPositionAt(start);
+                    const to = model.getPositionAt(start + newText.length);
+                    return new monaco.Selection(from.lineNumber, from.column, to.lineNumber, to.column);
+                };
+                model.pushStackElement();
+                model.pushEditOperations(this.editor.getSelections(), [{ range: target.range, text: newText }], () => [
+                    after(),
+                ]);
+                model.pushStackElement();
+                if (shown) {
+                    this.editor.setSelection(after());
+                    this.editor.focus();
+                }
+            }
+            // A script that changes the line endings of all of the text changes those of the file, as in the old program.
+            const eol = target.selected ? undefined : onlyEol(text);
+            if (eol !== undefined && eol !== tab.eol) {
+                this.update(await this.changeFormat(tab, { eol }));
+            }
+        });
+        return applied;
+    }
+
+    /** The text of a file's tab with the file's line endings, if the file is open. It may differ from the file. */
+    async openText(path: string): Promise<string | undefined> {
+        const tab = this.session?.tabs.find(tab => tab.path !== null && samePath(tab.path, path));
+        if (tab === undefined) {
+            return undefined;
+        }
+        const model = this.loaded.get(tab.id)?.model;
+        const text = model === undefined ? await backend.loadBuffer(tab.id) : model.getValue();
+        return withEol(text, tab.eol);
+    }
+
+    /** Shows errors in a file's tab, if it is open, until its text is changed. */
+    markErrors(path: string, errors: { line: number; column: number; message: string }[]) {
+        const tab = this.session?.tabs.find(tab => tab.path !== null && samePath(tab.path, path));
+        const model = tab === undefined ? undefined : this.loaded.get(tab.id)?.model;
+        if (model === undefined) {
+            return;
+        }
+        const markers = errors.map(({ line, column, message }) => {
+            const word = model.getWordAtPosition({ lineNumber: line, column });
+            return {
+                severity: monaco.MarkerSeverity.Error,
+                message,
+                startLineNumber: line,
+                startColumn: column,
+                endLineNumber: line,
+                endColumn: word?.endColumn ?? model.getLineMaxColumn(Math.min(line, model.getLineCount())),
+            };
+        });
+        monaco.editor.setModelMarkers(model, MARKER_OWNER, markers);
+        const listener = model.onDidChangeContent(() => {
+            monaco.editor.setModelMarkers(model, MARKER_OWNER, []);
+            listener.dispose();
+        });
+    }
+
+    /** Gives the focus back to the editor, e.g. after a menu command. */
+    focus() {
+        this.editor.focus();
+    }
+
+    /** Opens a file and moves to a line in it. */
+    showFileAt(path: string, line: number, column = 1) {
+        return this.enqueue(async () => {
+            await this.openFile(path);
+            const model = this.editor.getModel();
+            const tab = this.find(this.shown);
+            if (model === null || tab?.path === null || tab === undefined || !samePath(tab.path, path)) {
+                return;
+            }
+            const position = model.validatePosition({ lineNumber: line, column });
+            this.editor.setPosition(position);
+            this.editor.revealPositionInCenter(position);
+            this.editor.focus();
+        });
     }
 
     /**

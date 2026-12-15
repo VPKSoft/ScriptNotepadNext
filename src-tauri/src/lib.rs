@@ -9,6 +9,7 @@ mod config;
 pub mod feasibility;
 mod files;
 pub mod relaunch;
+mod scripts;
 mod search;
 mod session;
 
@@ -22,6 +23,7 @@ pub async fn run() {
             .manage(session::Sessions::default())
             .manage(closing::Closing::default())
             .manage(search::Searches::default())
+            .manage(scripts::Scripts::default())
             .manage(files::PendingFiles::from_arguments())
             .manage(files::KnownChanges::default())
             .plugin(tauri_plugin_dialog::init())
@@ -63,6 +65,12 @@ pub async fn run() {
                 files::files_check,
                 files::tab_set_format,
                 files::recent_clear,
+                scripts::scripts_list,
+                scripts::script_create,
+                scripts::script_run,
+                scripts::script_read,
+                scripts::script_cancel,
+                scripts::scripts_open_folder,
                 search::search_tab,
                 search::search_list,
                 search::search_cancel,
@@ -103,6 +111,7 @@ pub async fn run() {
             .manage(session::Sessions::default())
             .manage(closing::Closing::default())
             .manage(search::Searches::default())
+            .manage(scripts::Scripts::default())
             .manage(files::PendingFiles::from_arguments())
             .manage(files::KnownChanges::default())
             .plugin(tauri_plugin_dialog::init())
@@ -151,6 +160,12 @@ pub async fn run() {
                 files::files_check,
                 files::tab_set_format,
                 files::recent_clear,
+                scripts::scripts_list,
+                scripts::script_create,
+                scripts::script_run,
+                scripts::script_read,
+                scripts::script_cancel,
+                scripts::scripts_open_folder,
                 search::search_tab,
                 search::search_list,
                 search::search_cancel,

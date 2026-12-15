@@ -1,6 +1,6 @@
 # ScriptNotepad rewrite plan
 
-Status, 2026-12-15: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 4 are finished and tested on Windows (sections 12 to 15).
+Status, 2026-12-15: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 5 are finished and tested on Windows (sections 12 to 16).
 
 ## 1. Summary
 
@@ -450,3 +450,50 @@ How it works:
 - `imported.json` in the data folder prevents a second import by accident. `--again` allows it, and `--dry-run` only reports.
 
 Not tested with real data: several sessions, contents kept in files instead of the database, and encodings other than UTF-8. These are in the automated tests. Importing into your real data folder is left for you.
+
+## 16. Phase 5 results
+
+Scripts work on the selected text, or on all of the text of the tab, and Undo restores it in one step. A script that fails, is stopped or runs for 30 seconds leaves the text as it was. The result is also dropped if the text is changed while the script runs.
+
+### Your C# snippets
+
+The three snippets of the old program (the defaults, the same as yours) run **unchanged**. They are test fixtures, both in `cargo test` and in the real application, as the importer writes them:
+
+| Snippet | Result |
+|---|---|
+| Simple replace script (lines) | "value1" becomes "value2" on each line; line endings are kept |
+| Simple line ending change script | CRLF becomes LF, and the tab's line ending changes to LF, as the old program saved it |
+| Simple XML manipulation script | Formatted by `XDocument`. Invalid XML gives an error at line 17 of the script, and the text stays |
+
+The C# host (`csharp-host/`, .NET 10, Roslyn 5.13, 11 MB without the runtime) keeps the old entry points, references and globals. Measured on your PC: it is ready in about 0.2 s, the first script takes about 0.8 s, a changed script about 50 ms, and an unchanged one about 1 ms. It starts on the first C# script, stops after 5 idle minutes, and is killed when a script is stopped or runs too long. Without .NET 10, the error links to its download page. The installer includes the host, not the runtime.
+
+Compile errors are listed with their lines. "Show" opens the script at the first one and marks them all. Changes in an open script's tab are used before they are saved.
+
+### Other languages
+
+- **TypeScript and JavaScript**: `export default function run(input: ScriptInput): string`. The input has `text`, `lines` (with their endings, as in the old program), `selected`, `fileName` and `languageId`; the editor knows these types. The plan's `kind` was left out, because a script gets both forms. Scripts run in a worker without network access, compiled by Monaco's TypeScript worker.
+- **Commands**: `.ps1`, `.py`, `.sh`, `.bat`, `.rb` and `.pl` run with their usual program, or with the `command` in the script's JSON file. The text goes to the standard input, the standard output replaces it, and a non-zero exit code is an error.
+
+The Scripts menu lists the scripts by name and creates new ones from templates (C# for the whole text or for lines, TypeScript, PowerShell or a shell script). A script's JSON file can give a shortcut; it must use Ctrl or a function key, and the program's own shortcuts come first.
+
+### The Text menu
+
+Sort lines (with numbers in order, or by character codes, ascending or descending), remove duplicate lines, break long lines at a width, format JSON and XML or put them on one line, Base64 to and from UTF-8 text, and insert the date and time. JSON numbers keep all their digits, because the values aren't parsed.
+
+Not included: the old customized sort and the date format setting (the system's format is used).
+
+### Security
+
+The app already had a real content security policy. TypeScript scripts can't use files or the network; C# scripts and commands have the user's rights, as before.
+
+### Found on the way
+
+Menu items with a shortcut were drawn without text in WebView2 because of an antd 6.7 style. `App.css` fixes this.
+
+### Tests
+
+- `cargo test -p notepad_scripts`: finding and creating scripts, the three snippets, compile, entry and runtime errors, timeouts, stopping, the idle stop, and command scripts with large input.
+- `tests/TextCommands.test.ts`: every Text menu command.
+- `scripts/test-scripts.mjs`: the real application with the snippets, TypeScript (including no network), PowerShell, a shortcut, errors with "Show", unsaved changes in a script's tab, stopping C# and TypeScript, and the Text menu. All four tests passed together several times, but not in every run: opening antd's menus with simulated mouse events is unreliable right after the start (the test tries again), and keys typed while a test window had the focus got into some runs.
+
+Open issue: once, the application stopped answering after a TypeScript script and then a C# script were stopped and the next C# script was run. It didn't happen again in 20 runs of the same calls through the backend or in about 15 runs of the test, and no cause was found in the code. If it happens to you, note what you did before it.

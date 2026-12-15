@@ -19,6 +19,7 @@ import { useTranslate } from "./localization/Localization";
 import { AppMenu } from "./menu/AppMenu";
 import { AppMenuToolbar } from "./menu/AppMenuToolbar";
 import { appMenuItems, type MenuKeys } from "./menu/MenuItems";
+import type { Script } from "./scripts/ScriptBackend";
 import { appTitle } from "./utilities/app/AppInfo";
 import { useNotify } from "./utilities/app/Notify";
 import { useSettings } from "./utilities/app/Settings";
@@ -50,6 +51,22 @@ const shortcuts: Record<string, MenuKeys | undefined> = {
  *
  * @return {JSX.Element} The rendered application component.
  */
+/**
+ * The name of a script's shortcut in the form of {@link shortcuts}, or `undefined` if it can't be used. A shortcut
+ * needs Ctrl, or it must be a function key, so that it doesn't take a key that is typed.
+ */
+const shortcutName = (shortcut: string | null) => {
+    const parts = shortcut?.split("+").map(part => part.trim().toUpperCase()) ?? [];
+    const key = parts.pop();
+    const control = parts.some(part => ["CTRL", "CONTROL", "CMD", "COMMAND"].includes(part));
+    const shift = parts.includes("SHIFT");
+    const known = parts.every(part => ["CTRL", "CONTROL", "CMD", "COMMAND", "SHIFT"].includes(part));
+    if (key === undefined || key === "" || !known || !(control || /^F\d{1,2}$/.test(key))) {
+        return undefined;
+    }
+    return `${control ? "Ctrl+" : ""}${shift ? "Shift+" : ""}${key}`;
+};
+
 const App = ({ className }: AppProps) => {
     const [aboutPopupVisible, setAboutPopupVisible] = React.useState(false);
     const [preferencesVisible, setPreferencesVisible] = React.useState(false);
@@ -57,6 +74,19 @@ const App = ({ className }: AppProps) => {
     const [modal, modalContext] = Modal.useModal();
     const editor = React.useRef<EditorHandle>(null);
     const [recentFiles, setRecentFiles] = React.useState<string[]>([]);
+    const [scripts, setScripts] = React.useState<Script[]>([]);
+    // The shortcuts of the scripts; the shortcuts of the application come first.
+    const scriptShortcuts = React.useRef(new Map<string, MenuKeys>());
+    React.useEffect(() => {
+        const map = new Map<string, MenuKeys>();
+        for (const script of scripts) {
+            const name = shortcutName(script.shortcut);
+            if (name !== undefined && shortcuts[name] === undefined && !map.has(name)) {
+                map.set(name, `script:${script.path}`);
+            }
+        }
+        scriptShortcuts.current = map;
+    }, [scripts]);
 
     // The feasibility test of phase 0 replaces the editor when scripts/run-feasibility.mjs starts the application.
     const [testing, setTesting] = React.useState<boolean>();
@@ -135,7 +165,7 @@ const App = ({ className }: AppProps) => {
         const onKeyDown = (event: KeyboardEvent) => {
             const control = (event.ctrlKey || event.metaKey) && !event.altKey;
             const name = `${control ? "Ctrl+" : ""}${event.shiftKey ? "Shift+" : ""}${event.key.toUpperCase()}`;
-            const command = shortcuts[name];
+            const command = shortcuts[name] ?? scriptShortcuts.current.get(name);
             // Reloading the page would skip the latest changes, and printing isn't supported yet.
             const unwanted =
                 import.meta.env.PROD && ["F5", "Ctrl+F5", "Ctrl+R", "Ctrl+Shift+R", "Ctrl+P"].includes(name);
@@ -161,8 +191,8 @@ const App = ({ className }: AppProps) => {
 
     const menuItems = React.useMemo(() => {
         const view = settings ?? { word_wrap: false, show_whitespace: false, minimap: false };
-        return appMenuItems(translate, recentFiles, view);
-    }, [translate, recentFiles, settings]);
+        return appMenuItems(translate, recentFiles, view, scripts);
+    }, [translate, recentFiles, settings, scripts]);
 
     const toggleSetting = (name: "word_wrap" | "show_whitespace" | "minimap") => {
         if (settings !== null) {
@@ -280,6 +310,7 @@ const App = ({ className }: AppProps) => {
                         settings={settings}
                         notify={notification}
                         onRecentFiles={setRecentFiles}
+                        onScripts={setScripts}
                     />
                 )}
             </div>

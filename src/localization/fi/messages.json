@@ -31,5 +31,14 @@
     "skippedUnmappable": "ohitettiin, koska sen merkistössä ei ole merkkejä {{characters}}",
     "skippedMore": "Muita ohitettuja tiedostoja: {{count}}",
     "selectFirst": "Valitse ensin teksti, josta etsitään.",
-    "skippedOpened": "ohitettiin, koska se avattiin haun jälkeen"
+    "skippedOpened": "ohitettiin, koska se avattiin haun jälkeen",
+    "scriptNoRuntime": "C#-skriptejä ei voi ajaa",
+    "scriptErrorAt": "Rivi {{line}}, sarake {{column}}:",
+    "scriptMoreErrors": "Muita virheitä: {{count}}",
+    "scriptLine": "Rivi {{line}}:",
+    "scriptHasErrors": "Skriptissä {{name}} on virheitä",
+    "scriptFailed": "{{name}} epäonnistui",
+    "scriptAlreadyRunning": "Toinen skripti on käynnissä. Odota sitä tai pysäytä se ensin.",
+    "scriptRunning": "Ajetaan: {{name}}…",
+    "scriptTextChanged": "Teksti muuttui, kun {{name}} oli käynnissä, joten sen tulosta ei käytetty."
 }

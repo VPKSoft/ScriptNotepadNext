@@ -38,3 +38,12 @@ TODO: Make dynamic!
   max-height: 50vh;
   overflow-y: auto;
 }
+
+/*
+ * antd 6.7 gives a menu item with an icon and a shortcut the width
+ * calc(100% - calc(var(--ant-menu-icon-size) + var(--ant-menu-icon-margin-inline-end))),
+ * and WebView2 then doesn't draw the item's text at all. A plain calc() works. 28px is the icon and its margin.
+ */
+.ant-menu.ant-menu .ant-menu-item-icon + .ant-menu-title-content-with-extra {
+    width: calc(100% - 28px);
+}
