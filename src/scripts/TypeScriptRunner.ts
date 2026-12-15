@@ -43,7 +43,9 @@ const configure = () => {
             ...defaults.getCompilerOptions(),
             module: monaco.typescript.ModuleKind.CommonJS,
             target: monaco.typescript.ScriptTarget.ES2020,
-            allowJs: true,
+            // The worker treats a model without a file extension (all tab models) as JavaScript when allowJs is
+            // set, so it must stay off for TypeScript, or type annotations are reported as errors (8010).
+            allowJs: defaults === monaco.typescript.javascriptDefaults,
         });
     }
 };
