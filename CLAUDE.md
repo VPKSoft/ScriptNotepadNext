@@ -14,6 +14,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
 - `node scripts/test-files.mjs`: the same for opening, saving and watching files, and `node scripts/test-search.mjs` for searching and replacing. All use `scripts/app-driver.mjs`.
+- `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
@@ -47,6 +48,12 @@ The user never has to save: everything typed is on disk within about four second
 - A match in the list of results is identified by the hash of the searched contents and its number. Replacing searches again and does nothing if the hash is different.
 - Tabs are changed with Monaco edits (`Workspace.replaceInTab`), and only files that aren't open are changed on the disk. `crates/documents/src/backup.rs` keeps their old contents for reverting.
 - `src/editor/TabSearch.ts` keeps the matches of the active tab up to date; `src/components/search/UseSearch.ts` has the state of the panel and the list.
+
+### Importing from the old ScriptNotepad
+
+- `crates/import` is a separate program, `scriptnotepad-import`, so that SQLite isn't part of the editor. It reads `ScriptNotepadEntityCore.sqlite` and `ScriptNotepad.xml` from the old program's folder, read-only.
+- It writes sessions only through `Store::import_session`, and settings by changing keys in `config.json`, keeping the others.
+- `cargo run -p scriptnotepad_import -- --from <copy of the old folder> --to <temporary folder>` tries it without touching real data. Don't run it without `--to` or `--dry-run` while developing, because the default is the user's real data folder.
 
 ### Settings
 

@@ -1,6 +1,6 @@
 # ScriptNotepad rewrite plan
 
-Status, 2026-12-14: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 3 are finished and tested on Windows (sections 12 to 14).
+Status, 2026-12-15: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 4 are finished and tested on Windows (sections 12 to 15).
 
 ## 1. Summary
 
@@ -423,3 +423,30 @@ Choices that differ from the plan or add to it:
 - The earlier searches are remembered in `search.json` in the data folder.
 
 Not tested: Linux and macOS, network drives, and patterns from your own use. Marking words with colours is left for phase 6.
+
+## 15. Phase 4 results
+
+`scriptnotepad-import` (in `crates/import`, 2 MB) copies the data of the old program. It was tested with a copy of your real database on 2026-12-15, imported into a temporary folder:
+
+| Old data | Result |
+|---|---|
+| 1 session, 19 open tabs | All 19, in the same order, with the same active tab. All texts are the same, 1,266,099 characters in all |
+| 20 closed tabs | 19 can be reopened. The 20th was empty |
+| 4 tabs with a file | 3 are the same as their files. The program asks about the fourth, as the old one did, because the file has changed |
+| 13 recent files | All |
+| 42 search history entries | The 30 latest searches and the 1 replacement. The old program showed 25 |
+| 3 C# snippets | `scripts/*.csx` in the data folder, each with a JSON file for its name and type |
+| Settings | Font, its size, tab width, tabs or spaces, and language |
+
+Also imported: the encodings, the language of the tab, the cursor position, and the times when tabs were closed.
+
+Not imported: colours, spell checking, URL highlighting, date formats, themes, folding, the zoom of each tab, and plugins (none were installed).
+
+How it works:
+
+- The database is opened read-only. The program refuses to run while the old program is running, so that its latest changes are in the database.
+- It writes through the same storage code as the new program, so it refuses while that is running too.
+- The sessions are added beside the existing ones. A name that is taken gets "(imported)". If the new program has only its first, empty session, that is replaced.
+- `imported.json` in the data folder prevents a second import by accident. `--again` allows it, and `--dry-run` only reports.
+
+Not tested with real data: several sessions, contents kept in files instead of the database, and encodings other than UTF-8. These are in the automated tests. Importing into your real data folder is left for you.

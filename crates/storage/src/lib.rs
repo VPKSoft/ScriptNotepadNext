@@ -25,4 +25,7 @@ mod store;
 pub use atomic::write as write_atomic;
 pub use error::{Error, Result};
 pub use manifest::{ClosedDocument, Document};
-pub use store::{FileVersion, Recovery, Revision, SessionInfo, SessionView, Store, StoredText};
+pub use store::{
+    FileVersion, ImportedSession, ImportedTab, Recovery, Revision, SessionInfo, SessionView, Store,
+    StoredText,
+};

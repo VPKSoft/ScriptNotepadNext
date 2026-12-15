@@ -1,0 +1,22 @@
+[package]
+name = "scriptnotepad_import"
+version = "0.1.0"
+description = "Imports the tabs, history, snippets and settings of the old ScriptNotepad"
+edition = "2021"
+rust-version = "1.89"
+
+[[bin]]
+name = "scriptnotepad-import"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "7"
+notepad_documents = { path = "../documents" }
+notepad_storage = { path = "../storage" }
+roxmltree = "0.21"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+tempfile = "3"

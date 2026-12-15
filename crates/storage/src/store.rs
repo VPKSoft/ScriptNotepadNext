@@ -85,6 +85,24 @@ pub struct Store {
     _lock: File,
 }
 
+/// A tab for [`Store::import_session`].
+pub struct ImportedTab {
+    pub document: Document,
+    pub text: String,
+}
+
+/// The contents of a session for [`Store::import_session`].
+pub struct ImportedSession {
+    pub name: String,
+    pub tabs: Vec<ImportedTab>,
+    /// The index of the active tab.
+    pub active: Option<usize>,
+    /// With the times of closing in milliseconds since the Unix epoch, the latest first.
+    pub closed: Vec<(ImportedTab, u64)>,
+    /// The paths of the recent files, the latest first.
+    pub recent: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Workspace {
@@ -181,6 +199,47 @@ impl Store {
         }
         (self.session, self.recovery) = Session::open(&sessions, id)?;
         self.remember_session()
+    }
+
+    /// Creates a session with the given tabs and opens it. For importing from another program.
+    ///
+    /// The closed tabs are kept in the given order, the latest first, and empty ones are left out.
+    pub fn import_session(&mut self, imported: ImportedSession) -> Result<Uuid> {
+        let mut session = Session::create(&self.root.join("sessions"), &imported.name)?;
+        let mut manifest = session.manifest.clone();
+        let closed = imported
+            .closed
+            .into_iter()
+            .filter(|(tab, _)| !tab.text.is_empty());
+        let closed: Vec<_> = closed.take(self.closed_limit).collect();
+        for tab in imported
+            .tabs
+            .iter()
+            .chain(closed.iter().map(|(tab, _)| tab))
+        {
+            let path = session.buffer_path(tab.document.id);
+            atomic::write(&path, tab.text.as_bytes()).map_err(Error::io(&path))?;
+        }
+        manifest.active = imported
+            .active
+            .and_then(|index| imported.tabs.get(index))
+            .or(imported.tabs.first())
+            .map(|tab| tab.document.id);
+        manifest.tabs = imported.tabs.into_iter().map(|tab| tab.document).collect();
+        manifest.closed = closed
+            .into_iter()
+            .map(|(tab, closed_at)| ClosedDocument {
+                document: tab.document,
+                closed_at,
+            })
+            .collect();
+        manifest.recent = imported.recent;
+        manifest.recent.truncate(RECENT_LIMIT);
+        session.commit(manifest)?;
+        let id = session.id;
+        self.session = session;
+        self.remember_session()?;
+        Ok(id)
     }
 
     pub fn rename_session(&mut self, name: &str) -> Result<()> {
