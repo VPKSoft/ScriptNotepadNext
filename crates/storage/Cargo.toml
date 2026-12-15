@@ -1,6 +1,6 @@
 [package]
 name = "notepad_storage"
-version = "0.1.0"
+version.workspace = true
 description = "Keeps the contents of the open tabs in plain files"
 edition = "2021"
 rust-version = "1.89"

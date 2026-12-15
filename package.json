@@ -8,6 +8,8 @@
         "build": "tsc && vite build",
         "preview": "vite preview",
         "tauri": "tauri",
+        "version-check": "node scripts/version.mjs check",
+        "new-version": "node scripts/version.mjs",
         "build-csharp-host": "dotnet publish csharp-host -c Release -o target/csharp-host --nologo",
         "test-release": "tauri build --no-bundle",
         "release": "tauri build",

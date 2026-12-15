@@ -1,6 +1,6 @@
 [package]
 name = "notepad_search"
-version = "0.1.0"
+version.workspace = true
 description = "Finds and replaces text in strings and folders"
 edition = "2021"
 rust-version = "1.89"

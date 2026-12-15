@@ -1,6 +1,6 @@
 {
   "productName": "ScriptNotepad Next",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "net.vpksoft.scriptnotepadnext",
   "build": {
     "beforeDevCommand": "npm run dev",

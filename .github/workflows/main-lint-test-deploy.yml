@@ -57,6 +57,10 @@ jobs:
         
       - name: Lint
         run:  npm run lint
+
+      - name: Version check
+        # Every copy of the version must be the same, and a tag such as v1.2.3 must be the version.
+        run: node scripts/version.mjs check ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         
       - name: Test deploy
         run: npm run tauri build

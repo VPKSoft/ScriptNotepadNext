@@ -23,6 +23,7 @@ Usage: scriptnotepad-import [options]
                    SCRIPTNOTEPAD_DATA_DIR if it is set; then the settings are in it too
   --dry-run        Reads the old data and reports, but writes nothing
   --again          Imports even if it has been done before. The sessions are added again
+  --version        Shows the version
   --help           Shows this";
 
 fn main() -> ExitCode {
@@ -36,6 +37,10 @@ fn main() -> ExitCode {
             Some("--to") => to = arguments.next().map(PathBuf::from),
             Some("--dry-run") => dry_run = true,
             Some("--again") => again = true,
+            Some("--version" | "-V") => {
+                println!("scriptnotepad-import {}", env!("CARGO_PKG_VERSION"));
+                return ExitCode::SUCCESS;
+            }
             Some("--help" | "-h" | "/?") => {
                 println!("{HELP}");
                 return ExitCode::SUCCESS;

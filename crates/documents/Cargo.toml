@@ -1,6 +1,6 @@
 [package]
 name = "notepad_documents"
-version = "0.1.0"
+version.workspace = true
 description = "Reads and writes the user's text files without changing anything else in them"
 edition = "2021"
 rust-version = "1.89"

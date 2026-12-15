@@ -1,6 +1,6 @@
 # ScriptNotepad rewrite plan
 
-Status, 2026-12-15: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 5 are finished and tested on Windows (sections 12 to 16).
+Status, 2026-12-15: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 5 are finished and tested on Windows (sections 12 to 16). Phase 6 has started (section 17).
 
 ## 1. Summary
 
@@ -497,3 +497,16 @@ Menu items with a shortcut were drawn without text in WebView2 because of an ant
 - `scripts/test-scripts.mjs`: the real application with the snippets, TypeScript (including no network), PowerShell, a shortcut, errors with "Show", unsaved changes in a script's tab, stopping C# and TypeScript, and the Text menu. All four tests passed together several times, but not in every run: opening antd's menus with simulated mouse events is unreliable right after the start (the test tries again), and keys typed while a test window had the focus got into some runs.
 
 Open issue: once, the application stopped answering after a TypeScript script and then a C# script were stopped and the next C# script was run. It didn't happen again in 20 runs of the same calls through the backend or in about 15 runs of the test, and no cause was found in the code. If it happens to you, note what you did before it.
+
+## 17. Phase 6 progress
+
+### Semantic versioning
+
+The program, the importer and the C# host have one [semantic version](https://semver.org), now 0.1.0. `package.json` has it, and `scripts/version.mjs` changes or checks every copy (Tauri, the Rust crates, `package-lock.json`, `Cargo.lock`, the C# host).
+
+- `npm run new-version -- <change>` takes the changes of `npm version`: `major`, `minor`, `patch`, `premajor`, `preminor`, `prepatch`, `prerelease` (with an id such as `rc`; `beta` by default), or a version, which must be later. It moves the "Unreleased" changes of `CHANGELOG.md` under the new version and prints the commands that commit, tag (`v1.2.3`) and push.
+- `npm run version-check` fails if a copy differs; the release workflow also fails if its tag isn't the version.
+- Build metadata (`+…`) isn't allowed, because installers can't use it. Windows MSI versions are limited to 255.255.65535 and to numbers, so a pre-release's MSI version is only its numbers.
+- `scriptnotepad-import --version` shows the version. The About window already did.
+
+Not decided: which version the next release gets. One way is to count the phases (0.5.0 now, 1.0.0 at the end of this phase). Building an MSI of a pre-release hasn't been tried.

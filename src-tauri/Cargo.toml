@@ -1,6 +1,6 @@
 [package]
 name = "script_notepad_next"
-version = "0.1.0"
+version.workspace = true
 description = "A cross-platform tabbed text editor that never asks to save"
 authors = ["VPKSoft"]
 edition = "2021"

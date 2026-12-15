@@ -21,6 +21,10 @@ The Scripts menu runs the scripts in the `scripts` folder of the data folder on 
 
 A JSON file with the same name beside a script can give its name in the menu, a shortcut such as `"Ctrl+Shift+1"`, and the command that runs it, such as `["python", "{script}"]`.
 
+## Versions
+
+The program follows [semantic versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md). `npm run new-version -- minor` (or `major`, `patch`, `prerelease`, or a version such as `1.0.0`) changes the version everywhere, and `npm run version-check` checks that it is the same everywhere. Releases are tagged `v1.2.3`.
+
 ## Importing from ScriptNotepad
 
 Close both programs, then run `scriptnotepad-import` (build it with `cargo build --release -p scriptnotepad_import`). It copies the sessions, open and closed tabs, recent files, search history, code snippets and some settings. The old data is only read. `--dry-run` shows what would be imported, and `--help` lists the other options.

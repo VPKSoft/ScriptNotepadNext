@@ -16,6 +16,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, and `node scripts/test-scripts.mjs` for scripts and the Text menu. All use `scripts/app-driver.mjs`.
 - `npm run build-csharp-host`: builds the C# script host into `target/csharp-host` (needs the .NET 10 SDK). `tauri build` runs it; `cargo test` skips the C# tests if it hasn't been built.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
+- `npm run version-check`: checks that every copy of the version is the same. `npm run new-version -- <major|minor|patch|premajor|preminor|prepatch|prerelease|1.2.3> [id]` changes it and moves the Unreleased part of `CHANGELOG.md` under it; it doesn't commit or tag.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
@@ -66,6 +67,15 @@ A script gets the selected text, or all of the text of the active tab, with the 
 - `crates/import` is a separate program, `scriptnotepad-import`, so that SQLite isn't part of the editor. It reads `ScriptNotepadEntityCore.sqlite` and `ScriptNotepad.xml` from the old program's folder, read-only.
 - It writes sessions only through `Store::import_session`, and settings by changing keys in `config.json`, keeping the others.
 - `cargo run -p scriptnotepad_import -- --from <copy of the old folder> --to <temporary folder>` tries it without touching real data. Don't run it without `--to` or `--dry-run` while developing, because the default is the user's real data folder.
+
+### Versions
+
+The program has one [semantic version](https://semver.org), written by hand only through `scripts/version.mjs` (logic in `scripts/semver.mjs`, tested in `tests/Version.test.ts`).
+
+- `package.json` has it. `tauri.conf.json` reads it from there (`"version": "../package.json"`), the Rust crates inherit `[workspace.package] version` from `Cargo.toml`, and the script copies it to `package-lock.json`, `Cargo.lock` and the C# host's `<Version>`.
+- The MSI installer accepts only numbers, at most 255.255.65535, so a pre-release also sets `bundle.windows.wix.version` to its numbers. An MSI pre-release can't be upgraded to the release with the same numbers; NSIS can.
+- A tag is `v` and the version, e.g. `v1.0.0-rc.1`. The release workflow checks it.
+- Add user-visible changes under "Unreleased" in `CHANGELOG.md`.
 
 ### Settings
 

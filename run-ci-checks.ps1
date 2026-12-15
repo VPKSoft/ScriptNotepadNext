@@ -5,7 +5,7 @@
 .DESCRIPTION
     Mirrors the jobs in .github/workflows:
       - biome-lint.yml            -> biome ci
-      - main-lint-test-deploy.yml -> npm ci, npm run lint, npm run tauri build
+      - main-lint-test-deploy.yml -> npm ci, npm run lint, version check, npm run tauri build
 
     The Tauri build signs updater artifacts when TAURI_SIGNING_PRIVATE_KEY (and optionally
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD) is set. Without the key, the bundle step may fail at
@@ -115,6 +115,9 @@ if (-not $failed) {
 
     # main-lint-test-deploy.yml: Lint
     if (-not (Invoke-CiStep 'Lint (npm run lint)' { npm run lint })) { $failed = $true }
+
+    # main-lint-test-deploy.yml: Version check
+    if (-not (Invoke-CiStep 'Version check' { node scripts/version.mjs check })) { $failed = $true }
 
     # main-lint-test-deploy.yml: Test deploy
     if (-not $SkipBuild) {
