@@ -35,9 +35,13 @@ export const waitFor = async (what, action, timeout = 15_000) => {
 
 /**
  * Starts the application and connects to its page. `browser` gives more arguments to WebView2, e.g. `--lang=fi` for the
- * language of the system, and `program` is another executable, e.g. an installed one.
+ * language of the system, `program` is another executable, e.g. an installed one, and `timeout` is how long to wait
+ * for the page.
  */
-export const start = async (folder, { port = PORT, args = [], env = {}, browser = [], program = executable } = {}) => {
+export const start = async (
+    folder,
+    { port = PORT, args = [], env = {}, browser = [], program = executable, timeout = 15_000 } = {},
+) => {
     const started = performance.now();
     const child = spawn(program, args, {
         env: {
@@ -64,7 +68,7 @@ export const start = async (folder, { port = PORT, args = [], env = {}, browser 
         } catch {
             return undefined;
         }
-    });
+    }, timeout);
     const socket = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
         socket.onopen = resolve;

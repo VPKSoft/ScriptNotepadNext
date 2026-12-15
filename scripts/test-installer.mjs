@@ -63,9 +63,12 @@ const checkStarts = async program => {
     console.log(`  starting ${program}`);
     const child = spawn(program, [], { env: { ...process.env, SCRIPTNOTEPAD_DATA_DIR: folder }, stdio: "inherit" });
     let exited = false;
-    child.on("exit", () => {
-        exited = true;
-    });
+    const ended = new Promise(resolve =>
+        child.on("exit", () => {
+            exited = true;
+            resolve();
+        }),
+    );
     try {
         await waitUntil("a session in the data folder", () => {
             assert.ok(!exited, "the program ended");
@@ -74,14 +77,18 @@ const checkStarts = async program => {
         await sleep(2000);
         assert.ok(!exited, "the program ended after it had started");
     } finally {
+        // A program started before the last one has ended would only pass its arguments to it and end.
         child.kill();
+        await ended;
+        await sleep(2000);
     }
 };
 
 /** On Windows the page can also be read through WebView2. */
 const checkPage = async program => {
     const folder = mkdtempSync(path.join(tmpdir(), "scriptnotepad-installed-"));
-    const app = await start(folder, { program });
+    // The first start of WebView2 on a fresh machine can be slow.
+    const app = await start(folder, { program, timeout: 60_000 });
     await waitFor("the title of the page", async () => (await app.evaluate("document.title")) === PRODUCT);
     app.kill();
     await app.exited;
@@ -144,7 +151,8 @@ const linux = async () => {
 const macos = async () => {
     const dmg = bundle("dmg", ".dmg");
     const mount = mkdtempSync(path.join(tmpdir(), "scriptnotepad-dmg-"));
-    run("hdiutil", ["attach", dmg, "-nobrowse", "-mountpoint", mount]);
+    // The disk image shows the licence (see licenseFile in tauri.conf.json) and waits until it is accepted.
+    run("hdiutil", ["attach", dmg, "-nobrowse", "-mountpoint", mount], { input: "Y\n".repeat(50), stdio: ["pipe", "pipe", "inherit"] });
     try {
         const app = path.join(mount, `${PRODUCT}.app`);
         assert.ok(existsSync(app), `${app} in the disk image`);
