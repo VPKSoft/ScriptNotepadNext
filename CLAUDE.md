@@ -10,6 +10,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm run build`: type check (`tsc`) and build the frontend into `dist/`. `npx tsc --noEmit` only type checks.
 - `npm run lint` / `npm run lint-fix`: Biome lint, format and import sorting.
 - `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles: the C# host and, on Windows, `scriptnotepad-import` (`scripts/build-importer.mjs`, added by `src-tauri/tauri.windows.conf.json`) go with the program. `npx tauri bundle` only rebundles.
+- Update signing: CI builds with `--config src-tauri/tauri.signed.conf.json` (`createUpdaterArtifacts`), which needs `TAURI_SIGNING_PRIVATE_KEY`; local builds don't sign. `node scripts/verify-signatures.mjs [folder [public key file]]` checks the signatures against `plugins.updater.pubkey`. Never read, print or commit the private key or its password.
 - `node scripts/test-installer.mjs --yes-change-this-system`: installs and removes the installers. Only for CI machines, never on the user's PC.
 - The icons come from `src-tauri/icons/app-icon.svg` with `npx tauri icon src-tauri/icons/app-icon.svg` (then delete the `android` and `ios` folders); `src/img/app-icon.svg` is a copy for the title bar. NSIS's Finnish texts are in `src-tauri/nsis/Finnish.nsh`, saved without a byte order mark (Tauri adds one).
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.

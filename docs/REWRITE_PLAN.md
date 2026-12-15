@@ -566,4 +566,9 @@ Tauri's bundler makes them, and the settings are in `src-tauri/tauri.conf.json`:
 
 Checked on this PC: the MSI's contents (with `msiexec /a`, which installs nothing). Not done here: installing, because it changes the PC and Windows Sandbox isn't available. `scripts/test-installer.mjs` installs each installer on the clean machines of CI, starts the installed program with an empty data folder, and removes it. The release workflow runs it on Windows, Linux (under xvfb) and macOS and keeps the installers. It hasn't run yet.
 
-Not done: signing (next), file associations, and a portable version.
+Not done: file associations and a portable version.
+
+### Signing
+
+- **Updates:** Tauri's updater accepts only update bundles with a minisign signature made with the private key of the public key in `tauri.conf.json` (key ID `5E0B6BAE6F236547`). The maintainer made the key pair, keeps it in Bitwarden, and set the private key and its password as secrets of the Release environment. The release workflow builds with `tauri.signed.conf.json` and checks every signature with `scripts/verify-signatures.mjs`, which reads the minisign format itself, before the install test. Local builds don't sign, so they need no key.
+- **Installers:** not signed with a code-signing certificate yet. Without one, Windows SmartScreen warns about a new program until it has a reputation, and macOS Gatekeeper refuses to open the app without a right-click → Open. Options: an Authenticode certificate or Azure Trusted Signing for Windows, and an Apple Developer ID with notarization for macOS. They cost money and need the maintainer's own accounts, so they are their decision.

@@ -19,7 +19,13 @@ A cross-platform tabbed text editor that never asks to save
 | Linux | `.deb`, `.rpm` and `.AppImage`. They need WebKitGTK 4.1. |
 | macOS | `.dmg`, for macOS 10.15 or later. |
 
-The C# add-on is in every installer, but C# scripts need .NET 10 to be installed. The installers aren't signed yet.
+The C# add-on is in every installer, but C# scripts need .NET 10 to be installed.
+
+## Signing
+
+The release workflow signs the update bundles with the updater key, and the program installs only updates signed with it. The public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. The private key and its password are in the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` of the Release environment, and kept by the maintainer. Without them, installed copies can't be updated. `node scripts/verify-signatures.mjs` checks the signatures in `target/release/bundle`.
+
+The installers themselves aren't signed with a code-signing certificate yet, so Windows SmartScreen and macOS Gatekeeper warn about them.
 
 `node scripts/test-installer.mjs --yes-change-this-system` installs the installers, starts the installed program and removes it again. It changes the system, so it is meant for the clean machines of CI, where the release workflow runs it on every system and keeps the installers.
 

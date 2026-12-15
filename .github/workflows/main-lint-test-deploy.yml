@@ -63,7 +63,12 @@ jobs:
         run: node scripts/version.mjs check ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         
       - name: Test deploy
-        run: npm run tauri build
+        # tauri.signed.conf.json signs the update bundles with TAURI_SIGNING_PRIVATE_KEY, so the updater accepts them.
+        run: npm run tauri -- build --config src-tauri/tauri.signed.conf.json
+
+      - name: Signature check
+        # Every update bundle must be signed with the key of plugins.updater.pubkey in tauri.conf.json.
+        run: node scripts/verify-signatures.mjs
 
       - name: Install test
         # Installs the installers on this clean machine, starts the installed program and removes it again.
@@ -87,3 +92,5 @@ jobs:
             target/release/bundle/rpm/*.rpm
             target/release/bundle/appimage/*.AppImage
             target/release/bundle/dmg/*.dmg
+            target/release/bundle/macos/*.app.tar.gz
+            target/release/bundle/**/*.sig
