@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + styled-components + i18next frontend in `src/`, Rust/Tokio backend in `src-tauri/`.
 
+Read [AGENTS.md](AGENTS.md): every change to `master` goes through a pull request, merged only with "Rebase and merge".
+
 ## Commands
 
 - `npm run tauri dev`: run the app (starts Vite on port 1420 itself). Stop it by closing the window or with Ctrl+C; killing the Tauri CLI process orphans Vite and the next start fails with "Found another Vite dev process for this project". `npm run stop-dev` cleans that up.
@@ -11,7 +13,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `npm run lint` / `npm run lint-fix`: Biome lint, format and import sorting.
 - `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles: the C# host and, on Windows, `scriptnotepad-import` (`scripts/build-importer.mjs`, added by `src-tauri/tauri.windows.conf.json`) go with the program. `npx tauri bundle` only rebundles.
 - Update signing: CI builds with `--config src-tauri/tauri.signed.conf.json` (`createUpdaterArtifacts`), which needs `TAURI_SIGNING_PRIVATE_KEY`; local builds don't sign. `node scripts/verify-signatures.mjs [folder [public key file]]` checks the signatures against `plugins.updater.pubkey`. Never read, print or commit the private key or its password.
-- Releases: pushing a tag `v1.2.3` runs the release workflow, whose publish job makes a draft GitHub release with `scripts/release.mjs` (installers with the spaces of their names as dots, `latest.json`, the notes of the version in CHANGELOG.md). The program reads `latest.json` of the latest published release (`plugins.updater.endpoints`); drafts and pre-releases aren't seen.
+- Releases: merging a pull request that changes the version runs `.github/workflows/version-tag.yml`, which tags the merge commit `v1.2.3` and starts the release workflow on the tag with `gh workflow run` (a tag pushed with the workflow token starts no workflows). Pushing a tag yourself also runs the release workflow, whose publish job makes a draft GitHub release with `scripts/release.mjs` (installers with the spaces of their names as dots, `latest.json`, the notes of the version in CHANGELOG.md). The program reads `latest.json` of the latest published release (`plugins.updater.endpoints`); drafts and pre-releases aren't seen.
 - `node scripts/test-installer.mjs --yes-change-this-system`: installs and removes the installers. Only for CI machines, never on the user's PC.
 - The icons come from `src-tauri/icons/app-icon.svg` with `npx tauri icon src-tauri/icons/app-icon.svg` (then delete the `android` and `ios` folders); `src/img/app-icon.svg` is a copy for the title bar. NSIS's Finnish texts are in `src-tauri/nsis/Finnish.nsh`, saved without a byte order mark (Tauri adds one).
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.

@@ -578,7 +578,7 @@ Not done: file associations and a portable version.
 The template already had the updater: Help → About looks for an update, downloads it, saves the tabs and installs it when the user confirms. On Windows a watcher restarts the program after the installer. What was missing:
 
 - **Where updates come from:** `latest.json` of the latest published release of github.com/VPKSoft/ScriptNotepadNext. The repository must be public for this to work; the maintainer makes it public.
-- **Releases:** a tag `v1.2.3` runs the release workflow. After the installers have passed on every system, its publish job makes a **draft** release with the installers and `latest.json`, written by `scripts/release.mjs`. Copies see the update only when the maintainer publishes the draft. A pre-release (`1.2.3-beta.1`) is marked as one, and the updater doesn't see it.
+- **Releases:** a merged pull request that changes the version in `package.json` makes the tag `v1.2.3` on the merge commit and starts the release workflow on it (`version-tag.yml`); pushing a tag also starts it. After the installers have passed on every system, its publish job makes a **draft** release with the installers and `latest.json`, written by `scripts/release.mjs`. Copies see the update only when the maintainer publishes the draft. A pre-release (`1.2.3-beta.1`) is marked as one, and the updater doesn't see it.
 - **At startup:** the program looks for a new version once and shows a notice with a button to About. A failure is silent, because the user may be offline. Preferences → "Check for updates at startup" turns it off.
 - `latest.json` names the setup, the English MSI, the AppImage, the .deb, the .rpm and the macOS app. Each installed copy takes the kind it was installed with.
 
