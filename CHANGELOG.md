@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-15
+
 - Merging a pull request that changes the version tags it and starts the release.
 - Windows: "Edit with ScriptNotepad Next" in the right-click menu of files. The NSIS installer has a checkbox for it, and both installers accept `CONTEXTMENU=0` (MSI) or `/CONTEXTMENU=0` (NSIS) to leave it out.
 
