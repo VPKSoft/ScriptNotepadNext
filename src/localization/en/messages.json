@@ -14,5 +14,22 @@
     "fileDeleted": "This file is no longer on the disk. The text is still here.",
     "lossyFile": "Parts of this file aren't valid in the encoding {{encoding}}. Choose another encoding before saving.",
     "deleteSessionQuestion": "Delete the session {{name}}?",
-    "deleteSessionInfo": "It has {{count}} tabs. Text that hasn't been saved into a file is deleted permanently. Files on the disk aren't deleted."
+    "deleteSessionInfo": "It has {{count}} tabs. Text that hasn't been saved into a file is deleted permanently. Files on the disk aren't deleted.",
+    "searchStatus": "Matches: {{matches}} in {{files}} files. Searched files: {{searched}}.",
+    "searchTruncated": "There are more matches than can be listed.",
+    "searchStopped": "The search was stopped.",
+    "searchOutdated": "Find all again to see what would be replaced.",
+    "searchErrors": "Could not be read: {{count}}",
+    "matchGone": "The match is no longer in the text.",
+    "replacedCount": "Replaced: {{count}}",
+    "replacedInFiles": "Replaced {{matches}} matches in {{files}} files.",
+    "replaceQuestion": "Replace {{matches}} matches in {{files}} files? {{disk}} of the files are not open, and they are changed on the disk at once. That can be reverted. Open tabs are changed but not saved.",
+    "revertQuestion": "Restore the files that the last replacement changed on the disk? Files changed after it are left as they are.",
+    "revertedFiles": "Restored files: {{files}}",
+    "skippedChanged": "skipped, because it has been changed",
+    "skippedLossy": "skipped, because parts of it aren't valid in its encoding",
+    "skippedUnmappable": "skipped, because its encoding doesn't have the characters {{characters}}",
+    "skippedMore": "Other skipped files: {{count}}",
+    "selectFirst": "Select the text to search first.",
+    "skippedOpened": "skipped, because it was opened after the search"
 }

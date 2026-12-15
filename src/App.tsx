@@ -39,6 +39,9 @@ const shortcuts: Record<string, MenuKeys | undefined> = {
     "Ctrl+Shift+TAB": "previousTabMenu",
     "Ctrl+F": "findMenu",
     "Ctrl+H": "replaceMenu",
+    "Ctrl+Shift+F": "findInFilesMenu",
+    F3: "findNextMenu",
+    "Shift+F3": "findPreviousMenu",
     "Ctrl+G": "goToLineMenu",
 };
 

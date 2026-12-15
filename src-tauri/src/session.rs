@@ -54,7 +54,7 @@ impl Sessions {
     }
 }
 
-fn data_dir(app: &AppHandle) -> CommandResult<PathBuf> {
+pub fn data_dir(app: &AppHandle) -> CommandResult<PathBuf> {
     match std::env::var_os(DATA_DIR_VARIABLE) {
         Some(path) => Ok(PathBuf::from(path)),
         // Not the roaming folder: the contents can be large and belong to this computer.

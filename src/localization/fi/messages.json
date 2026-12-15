@@ -14,5 +14,22 @@
     "fileDeleted": "Tämä tiedosto ei ole enää levyllä. Teksti on yhä tässä.",
     "lossyFile": "Osa tiedostosta ei kelpaa merkistöön {{encoding}}. Valitse toinen merkistö ennen tallentamista.",
     "deleteSessionQuestion": "Poistetaanko istunto {{name}}?",
-    "deleteSessionInfo": "Siinä on {{count}} välilehteä. Teksti, jota ei ole tallennettu tiedostoon, poistetaan pysyvästi. Levyllä olevia tiedostoja ei poisteta."
+    "deleteSessionInfo": "Siinä on {{count}} välilehteä. Teksti, jota ei ole tallennettu tiedostoon, poistetaan pysyvästi. Levyllä olevia tiedostoja ei poisteta.",
+    "searchStatus": "Osumia: {{matches}}, tiedostoja: {{files}}. Tutkittuja tiedostoja: {{searched}}.",
+    "searchTruncated": "Osumia on enemmän kuin luetteloon mahtuu.",
+    "searchStopped": "Haku pysäytettiin.",
+    "searchOutdated": "Etsi kaikki uudelleen, niin näet, mitä korvattaisiin.",
+    "searchErrors": "Lukeminen epäonnistui: {{count}}",
+    "matchGone": "Osumaa ei ole enää tekstissä.",
+    "replacedCount": "Korvattu: {{count}}",
+    "replacedInFiles": "Korvattu osumia: {{matches}}, tiedostoja: {{files}}.",
+    "replaceQuestion": "Korvataanko osumat? Osumia: {{matches}}, tiedostoja: {{files}}. Näistä {{disk}} ei ole auki, ja ne muutetaan heti levyllä. Sen voi perua. Avoimet välilehdet muutetaan, mutta niitä ei tallenneta.",
+    "revertQuestion": "Palautetaanko tiedostot, joita viimeisin korvaus muutti levyllä? Sen jälkeen muutettuihin tiedostoihin ei kosketa.",
+    "revertedFiles": "Palautettuja tiedostoja: {{files}}",
+    "skippedChanged": "ohitettiin, koska se on muuttunut",
+    "skippedLossy": "ohitettiin, koska osa siitä ei kelpaa sen merkistöön",
+    "skippedUnmappable": "ohitettiin, koska sen merkistössä ei ole merkkejä {{characters}}",
+    "skippedMore": "Muita ohitettuja tiedostoja: {{count}}",
+    "selectFirst": "Valitse ensin teksti, josta etsitään.",
+    "skippedOpened": "ohitettiin, koska se avattiin haun jälkeen"
 }

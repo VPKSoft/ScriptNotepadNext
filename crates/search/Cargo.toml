@@ -1,0 +1,14 @@
+[package]
+name = "notepad_search"
+version = "0.1.0"
+description = "Finds and replaces text in strings and folders"
+edition = "2021"
+rust-version = "1.89"
+
+[dependencies]
+fancy-regex = "0.21"
+ignore = "0.4"
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"

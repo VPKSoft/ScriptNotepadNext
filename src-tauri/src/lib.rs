@@ -9,6 +9,7 @@ mod config;
 pub mod feasibility;
 mod files;
 pub mod relaunch;
+mod search;
 mod session;
 
 #[tokio::main]
@@ -20,6 +21,7 @@ pub async fn run() {
             .manage(feasibility::BenchBuffer::default())
             .manage(session::Sessions::default())
             .manage(closing::Closing::default())
+            .manage(search::Searches::default())
             .manage(files::PendingFiles::from_arguments())
             .manage(files::KnownChanges::default())
             .plugin(tauri_plugin_dialog::init())
@@ -61,6 +63,15 @@ pub async fn run() {
                 files::files_check,
                 files::tab_set_format,
                 files::recent_clear,
+                search::search_tab,
+                search::search_list,
+                search::search_cancel,
+                search::search_history_load,
+                search::search_history_save,
+                search::replace_in_tab,
+                search::replace_in_files,
+                search::replace_can_revert,
+                search::replace_revert,
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,
@@ -91,6 +102,7 @@ pub async fn run() {
             .manage(feasibility::BenchBuffer::default())
             .manage(session::Sessions::default())
             .manage(closing::Closing::default())
+            .manage(search::Searches::default())
             .manage(files::PendingFiles::from_arguments())
             .manage(files::KnownChanges::default())
             .plugin(tauri_plugin_dialog::init())
@@ -139,6 +151,15 @@ pub async fn run() {
                 files::files_check,
                 files::tab_set_format,
                 files::recent_clear,
+                search::search_tab,
+                search::search_list,
+                search::search_cancel,
+                search::search_history_load,
+                search::search_history_save,
+                search::replace_in_tab,
+                search::replace_in_files,
+                search::replace_can_revert,
+                search::replace_revert,
                 load_settings,
                 save_settings,
                 schedule_relaunch_after_update,

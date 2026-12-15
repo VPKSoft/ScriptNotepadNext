@@ -10,6 +10,7 @@ import {
     type TabInfo,
 } from "./Backend";
 import { languageOf, PLAIN_TEXT } from "./Languages";
+import { searchBackend, type TabReplacement } from "./SearchBackend";
 
 const SAVE_DELAY = 500;
 /** Getting the text of a large document blocks the user interface, so do it less often. */
@@ -335,6 +336,61 @@ export class Workspace {
             this.sessions = await backend.listSessions();
             this.notify();
         });
+    }
+
+    // ----- Searching -----
+
+    /** The id of the tab in the editor. */
+    get activeTab() {
+        return this.shown;
+    }
+
+    /** Saves the text of a tab, or of all tabs, so that the backend can search it. */
+    async flush(id?: string) {
+        const tabs = id === undefined ? [...this.loaded.values()] : [this.loaded.get(id)];
+        await Promise.all(tabs.map(tab => tab?.saver.flush()));
+    }
+
+    /** Opens a file or activates its tab. Returns whether it succeeded. */
+    showFile(path: string) {
+        return this.enqueue(() => this.openFile(path));
+    }
+
+    /**
+     * Replaces matches in a tab so that it can be undone.
+     * @returns The number of replacements, or `undefined` if the text has changed after the search or it failed.
+     */
+    async replaceInTab(id: string, request: TabReplacement): Promise<number | undefined> {
+        let count: number | undefined;
+        await this.enqueue(async () => {
+            const tab = this.find(id);
+            if (tab === undefined) {
+                return;
+            }
+            const { model, saver } = this.loaded.get(id) ?? (await this.load(tab));
+            // The edits fit only the text they were made for.
+            this.editor.updateOptions({ readOnly: true });
+            try {
+                await saver.flush();
+                const edits = await searchBackend.replaceInTab(id, request);
+                if (edits !== null) {
+                    model.pushStackElement();
+                    model.pushEditOperations(
+                        null,
+                        edits.map(edit => ({
+                            range: new monaco.Range(edit.startLine, edit.startColumn, edit.endLine, edit.endColumn),
+                            text: edit.replacement,
+                        })),
+                        () => null
+                    );
+                    model.pushStackElement();
+                    count = edits.length;
+                }
+            } finally {
+                this.editor.updateOptions({ readOnly: false });
+            }
+        });
+        return count;
     }
 
     // ----- Saving the contents of the tabs -----

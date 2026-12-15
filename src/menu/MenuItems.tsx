@@ -1,7 +1,9 @@
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
+    faArrowDown,
     faArrowLeft,
     faArrowRight,
+    faArrowUp,
     faCircleQuestion,
     faClockRotateLeft,
     faCode,
@@ -12,6 +14,7 @@ import {
     faFilePen,
     faFloppyDisk,
     faFolderOpen,
+    faFolderTree,
     faGear,
     faICursor,
     faIndent,
@@ -181,6 +184,24 @@ export const appMenuItems = (
                 extra: "Ctrl+H",
             },
             {
+                key: "findInFilesMenu",
+                label: localize?.("findInFiles") ?? "Find in files",
+                icon: <FontAwesomeIcon icon={faFolderTree as IconProp} />,
+                extra: "Ctrl+Shift+F",
+            },
+            {
+                key: "findNextMenu",
+                label: localize?.("findNext") ?? "Find next",
+                icon: <FontAwesomeIcon icon={faArrowDown as IconProp} />,
+                extra: "F3",
+            },
+            {
+                key: "findPreviousMenu",
+                label: localize?.("findPrevious") ?? "Find previous",
+                icon: <FontAwesomeIcon icon={faArrowUp as IconProp} />,
+                extra: "Shift+F3",
+            },
+            {
                 key: "goToLineMenu",
                 label: localize?.("goToLine") ?? "Go to line…",
                 icon: <FontAwesomeIcon icon={faListOl as IconProp} />,
@@ -294,6 +315,9 @@ export type MenuKeys =
     | "redoMenu"
     | "selectAllMenu"
     | "findMenu"
+    | "findInFilesMenu"
+    | "findNextMenu"
+    | "findPreviousMenu"
     | "replaceMenu"
     | "goToLineMenu"
     | "commentMenu"

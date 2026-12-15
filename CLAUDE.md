@@ -13,7 +13,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
-- `node scripts/test-files.mjs`: the same for opening, saving and watching files. Both use `scripts/app-driver.mjs`.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files, and `node scripts/test-search.mjs` for searching and replacing. All use `scripts/app-driver.mjs`.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
 
 If `npm run lint` fails with "Found a nested root configuration", a git worktree under `.claude/worktrees/` has its own `biome.json`. Use `npx biome check src` (or `npx biome check --write src`) instead; don't run the `biome migrate` it suggests.
@@ -38,6 +38,15 @@ The user never has to save: everything typed is on disk within about four second
 - `modified` is written to the manifest before changed contents are, so that a crash can't leave them marked as unmodified. An unmodified tab is reloaded without asking when its file changes.
 - `Workspace.ts` compares the version of the Monaco model with the one that was saved, so undoing back to the saved text makes the tab unmodified.
 - Revisions of saved contents come from one counter for all tabs. A counter for each loaded tab would start again when the tab is reopened, and the backend would ignore the saves.
+
+### Searching
+
+- `crates/search` (no Tauri dependency) is the only search engine. Don't use Monaco's search, because its regular expressions are different. Every mode is translated to a regular expression.
+- Text is always searched with `\n` as the line ending. `text::positions` converts byte offsets to Monaco's positions and `text::replace` applies the matches to the original text. Don't convert positions anywhere else.
+- `src-tauri/src/search.rs` has the commands. They search the buffers of the tabs, so call `Workspace.flush` first.
+- A match in the list of results is identified by the hash of the searched contents and its number. Replacing searches again and does nothing if the hash is different.
+- Tabs are changed with Monaco edits (`Workspace.replaceInTab`), and only files that aren't open are changed on the disk. `crates/documents/src/backup.rs` keeps their old contents for reverting.
+- `src/editor/TabSearch.ts` keeps the matches of the active tab up to date; `src/components/search/UseSearch.ts` has the state of the panel and the list.
 
 ### Settings
 

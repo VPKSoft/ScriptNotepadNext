@@ -25,7 +25,7 @@ const LARGE: u64 = 50 * 1024 * 1024;
 
 /// The longest text the web view can handle is about 512 million characters, and the editor needs
 /// several copies of it.
-const TOO_LARGE: u64 = 256 * 1024 * 1024;
+pub const TOO_LARGE: u64 = 256 * 1024 * 1024;
 
 /// The files given when starting the application, until the user interface takes them.
 pub struct PendingFiles(Mutex<Vec<String>>);

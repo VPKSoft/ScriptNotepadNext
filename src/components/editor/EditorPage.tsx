@@ -12,6 +12,9 @@ import type { MenuKeys } from "../../menu/MenuItems";
 import { monaco } from "../../utilities/app/Monaco";
 import type { useNotify } from "../../utilities/app/Notify";
 import type { Settings } from "../../utilities/app/Settings";
+import { SearchPanel } from "../search/SearchPanel";
+import { SearchResults } from "../search/SearchResults";
+import { useSearch } from "../search/UseSearch";
 import type { CommonProps } from "../Types";
 import { StatusBar } from "./StatusBar";
 
@@ -22,8 +25,6 @@ const editorActions: Partial<Record<MenuKeys, string>> = {
     undoMenu: "undo",
     redoMenu: "redo",
     selectAllMenu: "editor.action.selectAll",
-    findMenu: "actions.find",
-    replaceMenu: "editor.action.startFindReplaceAction",
     goToLineMenu: "editor.action.gotoLine",
     commentMenu: "editor.action.commentLine",
     formatMenu: "editor.action.formatDocument",
@@ -202,6 +203,20 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
         });
     }, [editor, settings]);
 
+    const confirmSearch = React.useCallback(
+        async (title: string, okText: string) =>
+            await modal.confirm({ title, okText, cancelText: translate("cancel") }),
+        [modal, translate]
+    );
+    const search = useSearch({
+        editor,
+        workspace,
+        activePath: active?.path,
+        notify,
+        translate,
+        confirm: confirmSearch,
+    });
+
     const recent = session?.recent;
     const recentKey = recent?.join("\n");
     // biome-ignore lint/correctness/useExhaustiveDependencies: the array is a new one after every change of any tab.
@@ -250,11 +265,16 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
                 newSessionMenu: () => setDialog({ kind: "newSession", name: "" }),
                 renameSessionMenu: () => setDialog({ kind: "renameSession", name: session?.name ?? "" }),
                 deleteSessionMenu: () => void deleteSession(),
+                findMenu: () => search.show({ scope: "tab" }),
+                replaceMenu: () => search.show({ scope: "tab", replace: true }),
+                findInFilesMenu: () => search.show({ scope: "folder" }),
+                findNextMenu: () => void search.go(1),
+                findPreviousMenu: () => void search.go(-1),
             };
             commands[key]?.();
             return commands[key] !== undefined;
         },
-        [editor, openFiles, deleteSession, session?.name]
+        [editor, openFiles, deleteSession, session?.name, search.show, search.go]
     );
 
     React.useImperativeHandle(
@@ -402,7 +422,9 @@ const EditorPageComponent = ({ className, darkMode, settings, notify, onRecentFi
             {active?.lossy && (
                 <Alert banner type="warning" title={translate("lossyFile", undefined, { encoding: active.encoding })} />
             )}
+            {search.visible && <SearchPanel search={search} />}
             <div className="editor" ref={container} />
+            <SearchResults search={search} />
             <StatusBar
                 editor={editor}
                 tab={active}
@@ -444,6 +466,12 @@ const EditorPage = styled(EditorPageComponent)`
     .editor {
         flex: 1;
         min-height: 0;
+    }
+    .SearchMatch {
+        background-color: rgba(234, 92, 0, 0.33);
+    }
+    .SearchArea {
+        background-color: rgba(128, 160, 255, 0.15);
     }
     .session {
         min-width: 120px;

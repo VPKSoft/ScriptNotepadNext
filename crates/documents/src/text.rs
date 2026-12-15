@@ -16,7 +16,7 @@ pub enum Eol {
 impl Eol {
     pub const PLATFORM: Self = if cfg!(windows) { Self::Crlf } else { Self::Lf };
 
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Lf => "\n",
             Self::Crlf => "\r\n",
@@ -160,6 +160,19 @@ pub fn decode_as(bytes: &[u8], encoding: Encoding) -> Decoded {
 /// Converts a text to the bytes of a file. All line endings become the one in `format`.
 pub fn encode(text: &str, format: Format) -> Result<Vec<u8>, Unmappable> {
     to_bytes(&with_eol(text, format.eol), format.encoding, format.bom)
+}
+
+/// Converts a text to the bytes of a file without changing its line endings.
+pub fn encode_exactly(text: &str, format: Format) -> Result<Vec<u8>, Unmappable> {
+    to_bytes(text, format.encoding, format.bom)
+}
+
+/// A quick test for files that surely aren't text, without decoding them.
+pub fn looks_binary(bytes: &[u8]) -> bool {
+    let sample = &bytes[..bytes.len().min(8 * 1024)];
+    sample.contains(&0)
+        && encoding_rs::Encoding::for_bom(bytes).is_none()
+        && utf16_without_bom(bytes).is_none()
 }
 
 fn to_bytes(text: &str, encoding: Encoding, bom: bool) -> Result<Vec<u8>, Unmappable> {

@@ -1,6 +1,6 @@
 # ScriptNotepad rewrite plan
 
-Status, 2026-12-14: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 and 2 are finished and tested on Windows (sections 12 and 13).
+Status, 2026-12-14: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 3 are finished and tested on Windows (sections 12 to 14).
 
 ## 1. Summary
 
@@ -391,3 +391,35 @@ Phase 1 had a bug that could lose text: after closing and reopening a tab, its f
 Not tested: Linux and macOS, network drives, the operating system's own file dialogs (the test gives their answer), and dropping files on the window.
 
 Left for later: cut, copy and paste in the menu (the keys work), dragging tabs to another place, and updating Tauri to 2.13 or later, which replaces the web view library on Linux.
+
+## 14. Phase 3 results
+
+Finding and replacing works in the selection, a tab, all tabs, a folder, and a folder with all tabs. Every scope uses the same engine, `crates/search`. The modes are tested there, and the scopes with the release build on Windows, 2026-12-14, with `scripts/test-search.mjs`.
+
+| Situation | Result |
+|---|---|
+| 5,000 small files, a match in each | About 0.6 s until the list is complete |
+| 10 MB of text with 86,000 matches | 16–166 ms in the engine, depending on the pattern |
+| A slow regular expression in a folder | Stops about 30 ms after pressing Stop |
+| A file is open and has changes | The text in the tab is searched, and listed once |
+| Files in Windows-1252 and UTF-16, and with mixed line endings | Only the matches change, byte for byte |
+| A file or a tab changes after the search | Skipped, and the program says so |
+| Replacing in tabs | Undone with one Ctrl+Z in each tab. Nothing is saved |
+| Reverting a replacement in files | The original bytes come back, except in files that have changed again |
+
+Differences from the old program:
+
+- The replacement of a regular expression can use `$1`, `${name}`, `$&`, `\n` and `\t`. The old program inserted it as it was, so a plain dollar sign before a digit must now be written `$$`.
+- In the wildcard mode (simple extended), characters such as `.` and `(` mean themselves. In the old program they worked as in a regular expression.
+- Whole words work in every mode.
+- `\n` and `\r\n` in a pattern match all kinds of line endings. A lone `\r` never matches in a regular expression.
+
+Choices that differ from the plan or add to it:
+
+- Files are written in place, as when saving. The old contents are on the disk before that, so an interrupted write can be reverted. The backups of the five latest replacements are kept, and Revert goes back one at a time.
+- The list shows at most 20,000 matches. Replacing from the list changes only the listed ones, so it must be repeated if there are more. Replacing all in one tab has no limit.
+- Files that can't be decoded exactly are found but not replaced.
+- Changed results aren't refreshed by themselves. Opening one finds the place again, and replacing skips the file.
+- The earlier searches are remembered in `search.json` in the data folder.
+
+Not tested: Linux and macOS, network drives, and patterns from your own use. Marking words with colours is left for phase 6.
