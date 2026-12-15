@@ -21,6 +21,8 @@ A cross-platform tabbed text editor that never asks to save
 
 The C# add-on is in every installer, but C# scripts need .NET 10 to be installed.
 
+On Windows, both installers add "Edit with ScriptNotepad Next" to the right-click menu of files (on Windows 11, under "Show more options"). The NSIS installer has a checkbox for it on its last page. Silent installs use `/CONTEXTMENU=0` or `/CONTEXTMENU=1`, and the MSI packages use `CONTEXTMENU=0` or `CONTEXTMENU=1` (`msiexec /i <package> CONTEXTMENU=0`). Without them, updates and later installations keep the earlier choice. Other systems don't have this.
+
 ## Signing
 
 The release workflow signs the update bundles with the updater key, and the program installs only updates signed with it. The public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. The private key and its password are in the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` of the Release environment, and kept by the maintainer. Without them, installed copies can't be updated. `node scripts/verify-signatures.mjs` checks the signatures in `target/release/bundle`.

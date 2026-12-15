@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of wix/context-menu.wxs. Tauri adds its own strings to this file. -->
+<WixLocalization Culture="en-us" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="ContextMenuEditWith">Edit with ScriptNotepad Next</String>
+</WixLocalization>

@@ -84,6 +84,22 @@ const checkStarts = async program => {
     }
 };
 
+/** The command of "Edit with ScriptNotepad Next" in the right-click menu of files, or `undefined`. */
+const contextMenuCommand = root => {
+    try {
+        const output = execFileSync("reg", ["query", `${root}\\Software\\Classes\\*\\shell\\ScriptNotepadNext\\command`, "/ve"], {
+            stdio: ["ignore", "pipe", "ignore"],
+            encoding: "utf8",
+        });
+        return output.match(/REG_SZ\s+(.*)/)?.[1].trim();
+    } catch {
+        return undefined;
+    }
+};
+
+const checkContextMenu = (root, program) =>
+    assert.equal(contextMenuCommand(root), `"${program}" "%1"`, `the right-click menu in ${root}`);
+
 const windows = async () => {
     // MSI, for the machine. First, because the NSIS uninstaller leaves the key that tells where it installed, and the
     // MSI would then install into the same folder for the current user (see main.wxs, INSTALLDIR).
@@ -93,9 +109,14 @@ const windows = async () => {
     const installed = path.join(machine, `${BINARY}.exe`);
     assert.ok(existsSync(installed), `${installed} after the MSI`);
     checkResources(machine, { importer: true });
+    checkContextMenu("HKLM", installed);
     await checkStarts(installed);
     run("msiexec", ["/x", msi, "/qn", "/norestart"]);
     assert.ok(!existsSync(installed), `${installed} after removing the MSI`);
+    assert.equal(contextMenuCommand("HKLM"), undefined, "the right-click menu after removing the MSI");
+    run("msiexec", ["/i", msi, "/qn", "/norestart", "CONTEXTMENU=0"]);
+    assert.equal(contextMenuCommand("HKLM"), undefined, "the right-click menu with CONTEXTMENU=0");
+    run("msiexec", ["/x", msi, "/qn", "/norestart"]);
     console.log("  MSI passed");
 
     // NSIS, for the current user.
@@ -105,10 +126,19 @@ const windows = async () => {
     const program = path.join(folder, `${BINARY}.exe`);
     assert.ok(existsSync(program), `${program} after the NSIS installer`);
     checkResources(folder, { importer: true });
+    checkContextMenu("HKCU", program);
     await checkStarts(program);
+    // Installing again keeps the choice, unless /CONTEXTMENU says otherwise.
+    run(setup, ["/S", "/CONTEXTMENU=0"]);
+    assert.equal(contextMenuCommand("HKCU"), undefined, "the right-click menu with /CONTEXTMENU=0");
+    run(setup, ["/S"]);
+    assert.equal(contextMenuCommand("HKCU"), undefined, "the right-click menu after installing again");
+    run(setup, ["/S", "/CONTEXTMENU=1"]);
+    checkContextMenu("HKCU", program);
     run(path.join(folder, "uninstall.exe"), ["/S"]);
     // The uninstaller goes on in the background.
     await waitUntil("the NSIS uninstaller", () => !existsSync(program));
+    await waitUntil("the right-click menu removed by the NSIS uninstaller", () => contextMenuCommand("HKCU") === undefined);
     console.log("  NSIS passed");
 };
 
