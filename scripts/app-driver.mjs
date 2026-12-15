@@ -35,11 +35,11 @@ export const waitFor = async (what, action, timeout = 15_000) => {
 
 /**
  * Starts the application and connects to its page. `browser` gives more arguments to WebView2, e.g. `--lang=fi` for the
- * language of the system.
+ * language of the system, and `program` is another executable, e.g. an installed one.
  */
-export const start = async (folder, { port = PORT, args = [], env = {}, browser = [] } = {}) => {
+export const start = async (folder, { port = PORT, args = [], env = {}, browser = [], program = executable } = {}) => {
     const started = performance.now();
-    const child = spawn(executable, args, {
+    const child = spawn(program, args, {
         env: {
             ...process.env,
             ...env,

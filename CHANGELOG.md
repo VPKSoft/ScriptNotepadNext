@@ -12,4 +12,5 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 - View → Compare shows the differences between two tabs, a tab and its file, or two files.
 - Ctrl+1 to Ctrl+5 mark the selected text everywhere in a tab with five colours, and "Mark all" marks the matches of a search.
 - The user interface is in English and Finnish, including error messages, and follows the language of the system unless one is chosen. The editor has its own right-click menu and Go to line dialog in the user's language, and the Edit menu has Cut, Copy and Paste.
+- Installers: an NSIS setup for the user and English and Finnish MSI packages on Windows (with the importer), .deb, .rpm and AppImage on Linux, and a .dmg on macOS. The program has its own icon.
 - The Text menu sorts lines, removes duplicates, breaks long lines, formats JSON and XML, and converts Base64.

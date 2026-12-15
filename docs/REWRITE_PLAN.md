@@ -547,3 +547,22 @@ The texts of the program were already in both languages. What wasn't:
 Found while testing: the settings file was written in place, so a crash or a reader at the wrong moment saw it half written. It is now written atomically.
 
 `tests/Localization.test.ts` keeps the languages complete. `scripts/test-finnish.mjs` checks the menus, the right-click menu, Go to line, a TypeScript and a Rust error in Finnish, and the language of the system with WebView2's `--lang`. Cut, copy and paste through the menus aren't tested automatically, because the test would replace the user's clipboard.
+
+### Installers
+
+Tauri's bundler makes them, and the settings are in `src-tauri/tauri.conf.json`:
+
+| System | Installers | Size |
+| --- | --- | --- |
+| Windows | NSIS setup for the current user, MSI for the machine in English and Finnish | 11.9 MB and 14.4 MB |
+| Linux | .deb, .rpm, AppImage | not built yet |
+| macOS | .dmg | not built yet |
+
+- Each one includes the C# host (11 MB without the runtime). The Windows ones also include `scriptnotepad-import`, because only Windows had the old program. The goal was under 20 MB without the C# add-on; the Windows installers are under 15 MB with it.
+- The Windows installers include WebView2's small bootstrapper, which installs it if it is missing (Windows 10 may lack it).
+- NSIS chooses English or Finnish from the system. Tauri's own texts in it had no Finnish, so `src-tauri/nsis/Finnish.nsh` has them.
+- The program has its own icon: the old notepad and pencil, drawn again, because the old icon is only 64 pixels. Until now the installers and the title bar had Tauri's logo.
+
+Checked on this PC: the MSI's contents (with `msiexec /a`, which installs nothing). Not done here: installing, because it changes the PC and Windows Sandbox isn't available. `scripts/test-installer.mjs` installs each installer on the clean machines of CI, starts the installed program with an empty data folder, and removes it. The release workflow runs it on Windows, Linux (under xvfb) and macOS and keeps the installers. It hasn't run yet.
+
+Not done: signing (next), file associations, and a portable version.

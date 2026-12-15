@@ -9,7 +9,19 @@ A cross-platform tabbed text editor that never asks to save
 - `npm run stop-dev` stops a Vite dev server left running.
 - `npm run lint` checks the code; `npm run lint-fix` fixes what it can.
 - `npm run test-release` makes a release build without installers.
-- `npm run release` makes a release build with installers.
+- `npm run release` makes a release build with installers, in `target/release/bundle`.
+
+## Installers
+
+| System | Installers |
+| --- | --- |
+| Windows | `*-setup.exe` (NSIS) installs for the current user without administrator rights. The MSI packages, in English and Finnish, install for every user of the machine. Both include the C# add-on and `scriptnotepad-import`, and install WebView2 if it is missing. |
+| Linux | `.deb`, `.rpm` and `.AppImage`. They need WebKitGTK 4.1. |
+| macOS | `.dmg`, for macOS 10.15 or later. |
+
+The C# add-on is in every installer, but C# scripts need .NET 10 to be installed. The installers aren't signed yet.
+
+`node scripts/test-installer.mjs --yes-change-this-system` installs the installers, starts the installed program and removes it again. It changes the system, so it is meant for the clean machines of CI, where the release workflow runs it on every system and keeps the installers.
 
 ## Scripts
 
