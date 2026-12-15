@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+- TypeScript scripts no longer show "Type annotations can only be used in TypeScript files" in the editor.
+
 ## 0.7.0 - 2026-12-15
 
 - Merging a pull request that changes the version tags it and starts the release.
