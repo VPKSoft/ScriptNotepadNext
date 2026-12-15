@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-15
+
 - Tabs are saved as you type, without asking, and come back after a crash. Sessions keep sets of tabs.
 - Files are opened and saved in their own encoding and line endings, and changes made by other programs are noticed.
 - Find and replace in a tab, the selection, all tabs or a folder, with normal, extended, wildcard and regular expression modes. Replacements in files can be reverted.
