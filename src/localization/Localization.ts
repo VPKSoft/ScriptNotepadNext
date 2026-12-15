@@ -1,13 +1,13 @@
 import * as i18next from "i18next";
 import * as React from "react";
 import { initReactI18next, useTranslation } from "react-i18next";
-
 import messagesEnglish from "../localization/en/messages.json";
 import settingsEnglish from "../localization/en/settings.json";
 import uiEnglish from "../localization/en/ui.json";
 import messagesFinnish from "../localization/fi/messages.json";
 import settingsFinnish from "../localization/fi/settings.json";
 import uiFinnish from "../localization/fi/ui.json";
+import { isTranslatable } from "../utilities/app/TranslatedError";
 
 const localizationResources = {
     en: {
@@ -61,8 +61,11 @@ export const useTranslate = () => {
         };
     }, [t]);
 
+    /** Changes the language; an empty or unknown one is the language of the system. */
     const setLocale = React.useCallback(
-        async (locale: Locales) => {
+        async (setting: string) => {
+            const locale = resolveLocale(setting);
+            document.documentElement.lang = locale;
             await i18n.changeLanguage(locale);
         },
         [i18n]
@@ -71,16 +74,48 @@ export const useTranslate = () => {
     return { translate, i18n, setLocale };
 };
 
-// A type for a single locale with an English name.
+const isLocale = (value: string): value is Locales => value === "en" || value === "fi";
+
+/**
+ * The first of the user's languages that the program has, or English. The WebView gives the languages of the system:
+ * the display language on Windows and the preferred languages on macOS and Linux.
+ */
+export const systemLocale = (): Locales => {
+    const languages = navigator.languages?.length > 0 ? navigator.languages : [navigator.language];
+    return languages.map(language => language.toLowerCase().split("-")[0]).find(isLocale) ?? defaultLanguage;
+};
+
+/** The language of a setting: the setting's own, or for an empty one the language of the system. */
+export const resolveLocale = (setting: string): Locales => (isLocale(setting) ? setting : systemLocale());
+
+/** A language the user can choose, with its name in itself; an empty code follows the system. */
 export type LocaleCodeName = {
-    code: Locales;
+    code: Locales | "";
     name: string;
 };
 
-// Create an array of the supported locales with their English names.
+/** The languages of the program, named in their own language so that anyone can find theirs. */
 export const currentLocales: LocaleCodeName[] = [
-    { code: "fi", name: "Finnish" },
+    { code: "fi", name: "Suomi" },
     { code: "en", name: "English" },
 ];
 
 export * as i18next from "i18next";
+
+/**
+ * The text of an error in the user's language. Errors with a message of `messages.json`, from Rust or from a
+ * {@link TranslatedError}, are translated; others are shown as they are, because they come from the system, which uses
+ * the user's language, or shouldn't happen.
+ */
+export const errorText = (error: unknown, translate: LocalizeFunction): string => {
+    if (isTranslatable(error)) {
+        return translate(error.key as LocalizationNames, error.message, error.params, false);
+    }
+    if (error instanceof Error) {
+        return error.message;
+    }
+    if (typeof error === "object" && error !== null && typeof (error as { message?: unknown }).message === "string") {
+        return (error as { message: string }).message;
+    }
+    return String(error);
+};

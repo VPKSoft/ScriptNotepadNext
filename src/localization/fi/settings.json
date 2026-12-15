@@ -3,5 +3,13 @@
     "saveFailed": "Asetusten tallennus epäonnistui.",
     "saveSuccess": "Asetukset tallennettiin onnistuneesti.",
     "saveWindowPosition": "Tallenna ikkunan sijainti",
-    "preferences": "Asetukset"
+    "preferences": "Asetukset",
+    "fontFamily": "Editorin fontti",
+    "fontSize": "Fontin koko",
+    "tabSize": "Sarkaimen leveys",
+    "insertSpaces": "Sisennä välilyönneillä",
+    "wordWrap": "Rivitä pitkät rivit",
+    "showWhitespace": "Näytä välilyönnit ja sarkaimet",
+    "minimap": "Pienoiskuva",
+    "checkUpdates": "Tarkista päivitykset käynnistettäessä"
 }

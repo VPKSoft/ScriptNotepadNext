@@ -30,12 +30,28 @@ import type { Locales } from "../../localization/Localization";
  * The software settings returned by the Tauri app.
  */
 export type Settings = {
-    /** The current application locale used by the i18next library. */
-    locale: Locales;
+    /** The language of the user interface; empty for the language of the system. */
+    locale: Locales | "";
     /** A value indicating whether the plugin-window-state should be used to remember the previous window state. */
     save_window_state: boolean;
     /** A value indicating whether to use dark mode with the application. */
     dark_mode: boolean;
+    /** The font of the editor as a CSS font family; empty for the default one. */
+    font_family: string;
+    /** The font size of the editor in pixels. */
+    font_size: number;
+    /** The width of a tab character and one step of indentation in spaces. */
+    tab_size: number;
+    /** Whether to indent with spaces. A file that is already indented keeps its own style. */
+    insert_spaces: boolean;
+    /** Whether to wrap long lines in the editor. */
+    word_wrap: boolean;
+    /** Whether to show spaces and tabs in the editor. */
+    show_whitespace: boolean;
+    /** Whether to show a small picture of the whole text beside the editor. */
+    minimap: boolean;
+    /** Whether to look for a new version when the program starts. */
+    check_updates: boolean;
     /** A value indicating whether a load error occurred. */
     error: boolean;
     /** An error message if one occurred. */
@@ -46,9 +62,17 @@ export type Settings = {
  * The default settings. These match the `AppConfig::default` values of the Tauri backend.
  */
 const defaultSettings: Settings = {
-    locale: "en",
+    locale: "",
     save_window_state: true,
     dark_mode: false,
+    font_family: "",
+    font_size: 14,
+    tab_size: 4,
+    insert_spaces: true,
+    word_wrap: false,
+    show_whitespace: false,
+    minimap: true,
+    check_updates: true,
     error: false,
     error_message: "",
 };

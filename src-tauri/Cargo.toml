@@ -1,6 +1,6 @@
 [package]
 name = "script_notepad_next"
-version = "0.1.0"
+version.workspace = true
 description = "A cross-platform tabbed text editor that never asks to save"
 authors = ["VPKSoft"]
 edition = "2021"
@@ -15,6 +15,13 @@ crate-type = ["lib", "cdylib", "staticlib"]
 tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
+notepad_documents = { path = "../crates/documents" }
+notepad_scripts = { path = "../crates/scripts" }
+notepad_search = { path = "../crates/search" }
+notepad_storage = { path = "../crates/storage" }
+dunce = "1"
+tauri-plugin-dialog = "2"
+uuid = { version = "1", features = ["serde"] }
 tauri = { version = "2.12.7", features = [] }
 tauri-plugin-shell = "2.6.0"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -27,6 +34,7 @@ tauri-plugin-os = "2.4.0"
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 tauri-plugin-window-state = "2.5.0"
+tauri-plugin-single-instance = "2"
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }

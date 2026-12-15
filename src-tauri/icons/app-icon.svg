@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The icon of ScriptNotepad Next: the old program's notepad and pencil, on a background that shows on light and
+       dark surfaces. `npm run tauri icon src-tauri/icons/app-icon.svg` makes the other sizes from it. -->
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f7bf5"/>
+      <stop offset="1" stop-color="#1450c4"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#background)"/>
+  <!-- The sheet. -->
+  <rect x="236" y="218" width="460" height="600" rx="44" fill="#ffffff"/>
+  <!-- The rings at the top. -->
+  <g fill="none" stroke="#0c3a8f" stroke-width="26" stroke-linecap="round">
+    <path d="M316 178 v92"/>
+    <path d="M416 178 v92"/>
+    <path d="M516 178 v92"/>
+    <path d="M616 178 v92"/>
+  </g>
+  <!-- The lines of text. -->
+  <g stroke="#9db8e8" stroke-width="30" stroke-linecap="round">
+    <path d="M306 378 h320"/>
+    <path d="M306 468 h320"/>
+    <path d="M306 558 h220"/>
+    <path d="M306 648 h160"/>
+  </g>
+  <!-- The pencil. -->
+  <g transform="rotate(45 700 560)">
+    <rect x="652" y="300" width="96" height="390" rx="10" fill="#ffb020"/>
+    <rect x="652" y="300" width="32" height="390" fill="#ffc94d"/>
+    <rect x="652" y="270" width="96" height="62" rx="18" fill="#ff6b6b"/>
+    <rect x="652" y="324" width="96" height="22" fill="#d9dde6"/>
+    <path d="M652 690 h96 l-48 96 z" fill="#f3d9b1"/>
+    <path d="M684 754 h32 l-16 32 z" fill="#2b2b2b"/>
+  </g>
+</svg>

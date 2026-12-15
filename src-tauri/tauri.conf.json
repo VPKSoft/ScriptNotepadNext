@@ -1,10 +1,10 @@
 {
   "productName": "ScriptNotepad Next",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "net.vpksoft.scriptnotepadnext",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && npm run build-csharp-host && npm run build-importer",
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420"
   },
@@ -35,9 +35,11 @@
   "plugins": {
     "updater": {
       "active": true,
-      "endpoints": [],
+      "endpoints": [
+        "https://github.com/VPKSoft/ScriptNotepadNext/releases/latest/download/latest.json"
+      ],
       "dialog": false,
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFMEI2QkFFNkYyMzY1NDcKUldSSFpTTnZybXNMWG8yUkYvTjVNdzhLMWVOVklvY2E0dGN2cVZUbnU3dTB6c3k0UjIrYVNJTUYK",
       "windows": {
         "installMode": "passive"
       }
@@ -46,12 +48,54 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "VPKSoft",
+    "copyright": "Copyright © 2026 VPKSoft",
+    "homepage": "https://github.com/VPKSoft/ScriptNotepadNext",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "category": "DeveloperTool",
+    "shortDescription": "A tabbed text editor that keeps everything without saving",
+    "longDescription": "ScriptNotepad Next is a light tabbed text editor. Tabs are kept as you type, so nothing needs saving and nothing is lost. It finds and replaces in tabs and folders, compares texts, keeps the encoding of each file, and changes text with scripts in C#, TypeScript and other languages.",
+    "resources": {
+      "../target/csharp-host/": "csharp-host/"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "Finnish"
+        ],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "customLanguageFiles": {
+          "Finnish": "nsis/Finnish.nsh"
+        }
+      },
+      "wix": {
+        "language": [
+          "en-US",
+          "fi-FI"
+        ]
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "editors"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    }
   }
 }

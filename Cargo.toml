@@ -1,6 +1,10 @@
 [workspace]
-members = ["src-tauri"]
+members = ["src-tauri", "crates/documents", "crates/import", "crates/scripts", "crates/search", "crates/storage"]
 resolver = "2"
+
+# The version of every part of the program. scripts/version.mjs keeps it the same as in package.json.
+[workspace.package]
+version = "0.1.0"
 
 [profile.release]
 codegen-units = 1

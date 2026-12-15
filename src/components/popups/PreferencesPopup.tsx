@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { Button, Checkbox, Modal, Select } from "antd";
+import { Button, Checkbox, Input, InputNumber, Modal, Select } from "antd";
 import type { CheckboxChangeEvent } from "antd/es/checkbox";
 import classNames from "classnames";
 import * as React from "react";
@@ -75,7 +75,7 @@ const PreferencesPopupComponent = ({
     // Save the locale Lookup value into the internal state.
     const onLocaleValueChanged = React.useCallback(
         (value: string) => {
-            const valueNew = value as Locales;
+            const valueNew = value as Locales | "";
             setSettingsInternal({ ...settingsInternal, locale: valueNew });
         },
         [settingsInternal]
@@ -95,6 +95,10 @@ const PreferencesPopupComponent = ({
         },
         [settingsInternal, toggleDarkMode]
     );
+
+    const change = React.useCallback((changed: Partial<Settings>) => {
+        setSettingsInternal(current => ({ ...current, ...changed }));
+    }, []);
 
     // The OK button was clicked.
     const onOkClick = React.useCallback(() => {
@@ -128,7 +132,7 @@ const PreferencesPopupComponent = ({
                             <td>
                                 <Select //
                                     className="Select-width"
-                                    options={currentLocales}
+                                    options={[{ code: "", name: translate("systemLanguage") }, ...currentLocales]}
                                     fieldNames={{ label: "name", value: "code" }}
                                     onChange={onLocaleValueChanged}
                                     value={settingsInternal.locale}
@@ -154,6 +158,102 @@ const PreferencesPopupComponent = ({
                                 <Checkbox //
                                     checked={settingsInternal.dark_mode}
                                     onChange={setDarkMode}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("fontFamily")}</div>
+                            </td>
+                            <td>
+                                <Input //
+                                    className="Select-width"
+                                    placeholder="Consolas, monospace"
+                                    value={settingsInternal.font_family}
+                                    onChange={e => change({ font_family: e.target.value })}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("fontSize")}</div>
+                            </td>
+                            <td>
+                                <InputNumber //
+                                    min={6}
+                                    max={72}
+                                    precision={0}
+                                    value={settingsInternal.font_size}
+                                    onChange={value => value !== null && change({ font_size: value })}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("tabSize")}</div>
+                            </td>
+                            <td>
+                                <InputNumber //
+                                    min={1}
+                                    max={16}
+                                    precision={0}
+                                    value={settingsInternal.tab_size}
+                                    onChange={value => value !== null && change({ tab_size: value })}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("insertSpaces")}</div>
+                            </td>
+                            <td>
+                                <Checkbox //
+                                    checked={settingsInternal.insert_spaces}
+                                    onChange={e => change({ insert_spaces: e.target.checked })}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("wordWrap")}</div>
+                            </td>
+                            <td>
+                                <Checkbox //
+                                    checked={settingsInternal.word_wrap}
+                                    onChange={e => change({ word_wrap: e.target.checked })}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("showWhitespace")}</div>
+                            </td>
+                            <td>
+                                <Checkbox //
+                                    checked={settingsInternal.show_whitespace}
+                                    onChange={e => change({ show_whitespace: e.target.checked })}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("minimap")}</div>
+                            </td>
+                            <td>
+                                <Checkbox //
+                                    checked={settingsInternal.minimap}
+                                    onChange={e => change({ minimap: e.target.checked })}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("checkUpdates")}</div>
+                            </td>
+                            <td>
+                                <Checkbox //
+                                    checked={settingsInternal.check_updates}
+                                    onChange={e => change({ check_updates: e.target.checked })}
                                 />
                             </td>
                         </tr>

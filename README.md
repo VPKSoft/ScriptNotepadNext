@@ -9,4 +9,61 @@ A cross-platform tabbed text editor that never asks to save
 - `npm run stop-dev` stops a Vite dev server left running.
 - `npm run lint` checks the code; `npm run lint-fix` fixes what it can.
 - `npm run test-release` makes a release build without installers.
-- `npm run release` makes a release build with installers.
+- `npm run release` makes a release build with installers, in `target/release/bundle`.
+
+## Installers
+
+| System | Installers |
+| --- | --- |
+| Windows | `*-setup.exe` (NSIS) installs for the current user without administrator rights. The MSI packages, in English and Finnish, install for every user of the machine. Both include the C# add-on and `scriptnotepad-import`, and install WebView2 if it is missing. |
+| Linux | `.deb`, `.rpm` and `.AppImage`. They need WebKitGTK 4.1. |
+| macOS | `.dmg`, for macOS 10.15 or later. |
+
+The C# add-on is in every installer, but C# scripts need .NET 10 to be installed.
+
+## Signing
+
+The release workflow signs the update bundles with the updater key, and the program installs only updates signed with it. The public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. The private key and its password are in the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` of the Release environment, and kept by the maintainer. Without them, installed copies can't be updated. `node scripts/verify-signatures.mjs` checks the signatures in `target/release/bundle`.
+
+The installers themselves aren't signed with a code-signing certificate yet, so Windows SmartScreen and macOS Gatekeeper warn about them.
+
+`node scripts/test-installer.mjs --yes-change-this-system` installs the installers, starts the installed program and removes it again. It changes the system, so it is meant for the clean machines of CI, where the release workflow runs it on every system and keeps the installers.
+
+## Scripts
+
+The Scripts menu runs the scripts in the `scripts` folder of the data folder on the selected text, or on the whole tab. Undo restores the text.
+
+- C# scripts (`.csx`) are written as in ScriptNotepad and need the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Building their host needs the .NET 10 SDK: `npm run build-csharp-host`.
+- TypeScript scripts (`.ts`) export a function that gets the text and returns the new text. They can't use files or the network.
+- Other scripts, such as `.ps1`, `.py` or `.sh`, get the text on their standard input and write the result to their standard output.
+
+A JSON file with the same name beside a script can give its name in the menu, a shortcut such as `"Ctrl+Shift+1"`, and the command that runs it, such as `["python", "{script}"]`.
+
+## Marks
+
+Ctrl+1 to Ctrl+5 (Edit → Mark) colour every occurrence of the selected text, or of the word at the cursor, so that it is easy to see. Each number has its own colour. "Mark all" in the search panel marks the matches of the search. The marks move with the text, and Edit → Mark clears them.
+
+## Comparing
+
+View → Compare shows the differences between the tab and the tab on its right or left, between the tab and its file on the disk, or between two files. The menu of a tab compares it with the active tab. F7 and Shift+F7 go from one difference to the next, and Esc closes the comparison.
+
+## Languages
+
+The program is in English and Finnish. By default it uses the language of the system, and Preferences can choose one.
+
+## Versions
+
+The program follows [semantic versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md). `npm run new-version -- minor` (or `major`, `patch`, `prerelease`, or a version such as `1.0.0`) changes the version everywhere, and `npm run version-check` checks that it is the same everywhere. Releases are tagged `v1.2.3`.
+
+## Releases and updates
+
+1. `npm run new-version -- minor` (or another change), check CHANGELOG.md, commit.
+2. Tag and push: `git tag v1.2.3` and `git push origin v1.2.3`.
+3. The release workflow builds and tests the installers on every system and makes a draft release with them and `latest.json`.
+4. Check the draft on GitHub and publish it. Only then do installed copies see the update.
+
+The program looks for a new version when it starts (Preferences → "Check for updates at startup") and tells about it. Help → About downloads it and, after the user confirms, saves the tabs, installs it and starts again. Updates come from the repository's GitHub releases, so it must be public for them to work. Pre-releases are not offered as updates.
+
+## Importing from ScriptNotepad
+
+Close both programs, then run `scriptnotepad-import` (build it with `cargo build --release -p scriptnotepad_import`). It copies the sessions, open and closed tabs, recent files, search history, code snippets and some settings. The old data is only read. `--dry-run` shows what would be imported, and `--help` lists the other options.

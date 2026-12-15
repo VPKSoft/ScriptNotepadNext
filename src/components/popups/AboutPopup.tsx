@@ -46,12 +46,15 @@ type AboutPopupProps = {
     onClose: () => void;
     /** A  text color for highlighted text. */
     textColor: string;
+    /** Saves everything before an update is installed, because the application ends immediately then. */
+    beforeInstall: () => Promise<void>;
 } & CommonProps;
 
 const AboutPopup = ({
     className, //
     visible,
     onClose,
+    beforeInstall,
 }: AboutPopupProps) => {
     const { translate } = useTranslate();
     const [contextHolder, notification] = useNotify();
@@ -92,9 +95,10 @@ const AboutPopup = ({
     // Report a failure instead of leaving the promise unhandled.
     const notifyUpdateError = React.useCallback(
         (updateError: unknown) => {
-            notification("error", updateError instanceof Error ? updateError.message : String(updateError), 5);
+            const error = updateError instanceof Error ? updateError.message : String(updateError);
+            notification("error", translate("updateFailed", undefined, { error }), 10);
         },
-        [notification]
+        [notification, translate]
     );
 
     // Download the update; installing it is a separate step the user confirms.
@@ -104,8 +108,8 @@ const AboutPopup = ({
 
     // Install the downloaded update; the app closes and starts again with the new version.
     const installClick = React.useCallback(() => {
-        void install().catch(notifyUpdateError);
-    }, [install, notifyUpdateError]);
+        void beforeInstall().then(install).catch(notifyUpdateError);
+    }, [beforeInstall, install, notifyUpdateError]);
 
     const percent =
         progress.total !== undefined && progress.total > 0
