@@ -5,7 +5,8 @@ import { Alert, Button, Dropdown, Input, type MenuProps, Modal, Select, Tabs } f
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
-import type { TabInfo } from "../../editor/Backend";
+import { backend, type TabInfo } from "../../editor/Backend";
+import { languageOf } from "../../editor/Languages";
 import { type Question, Workspace, type WorkspaceOptions, type WorkspaceState } from "../../editor/Workspace";
 import { type LocalizeFunction, useTranslate } from "../../localization/Localization";
 import type { MenuKeys } from "../../menu/MenuItems";
@@ -14,6 +15,7 @@ import type { TextCommand } from "../../scripts/TextCommands";
 import { monaco } from "../../utilities/app/Monaco";
 import type { useNotify } from "../../utilities/app/Notify";
 import type { Settings } from "../../utilities/app/Settings";
+import { type DiffSide, DiffView } from "../diff/DiffView";
 import { useScripts } from "../scripts/UseScripts";
 import { SearchPanel } from "../search/SearchPanel";
 import { SearchResults } from "../search/SearchResults";
@@ -116,6 +118,7 @@ const EditorPageComponent = ({
     const [editor, setEditor] = React.useState<monaco.editor.IStandaloneCodeEditor>();
     const [state, setState] = React.useState<WorkspaceState>();
     const [dialog, setDialog] = React.useState<NameDialog>();
+    const [comparison, setComparison] = React.useState<{ left: DiffSide; right: DiffSide }>();
     const [modal, modalContext] = Modal.useModal();
     const session = state?.session;
     const active = session?.tabs.find(tab => tab.id === session.active);
@@ -298,6 +301,89 @@ const EditorPageComponent = ({
         }
     }, [modal, translate, session]);
 
+    // ----- Comparing -----
+
+    const tabSide = React.useCallback(
+        async (id: string): Promise<DiffSide | undefined> => {
+            const found = await workspace.current?.tabText(id);
+            return found && { title: tabTitle(found.tab), text: found.text, language: found.language };
+        },
+        [tabTitle]
+    );
+
+    const fileSide = React.useCallback(
+        async (path: string, language: string, title: string, encoding?: string): Promise<DiffSide | undefined> => {
+            const file = await backend.readFileText(path, encoding);
+            if (file.binary) {
+                notify("warning", translate("binaryCompare", undefined, { name: title }, false), 10);
+                return undefined;
+            }
+            return { title, text: file.text, language };
+        },
+        [notify, translate]
+    );
+
+    const compare = React.useCallback(
+        async (sides: () => Promise<[DiffSide | undefined, DiffSide | undefined] | undefined>) => {
+            try {
+                const [left, right] = (await sides()) ?? [];
+                if (left !== undefined && right !== undefined) {
+                    setComparison({ left, right });
+                }
+            } catch (error) {
+                options.current?.onError(error);
+            }
+        },
+        []
+    );
+
+    /** Compares the active tab with another tab. */
+    const compareTabs = React.useCallback(
+        (other: string | undefined) => {
+            const current = session?.active;
+            if (current === undefined || current === null || other === undefined || other === current) {
+                notify("info", translate("noTabToCompare"), 5);
+                return;
+            }
+            void compare(async () => [await tabSide(current), await tabSide(other)]);
+        },
+        [compare, tabSide, notify, translate, session?.active]
+    );
+
+    /** Compares the active tab with its file on the disk. */
+    const compareWithFile = React.useCallback(() => {
+        const tab = active;
+        if (tab?.path === undefined || tab.path === null) {
+            return;
+        }
+        const path = tab.path;
+        const title = translate("onDisk", undefined, { name: tabTitle(tab) }, false);
+        void compare(async () => [await fileSide(path, tab.language, title, tab.encoding), await tabSide(tab.id)]);
+    }, [active, compare, fileSide, tabSide, tabTitle, translate]);
+
+    const compareFiles = React.useCallback(() => {
+        void compare(async () => {
+            const first = await dialogs.open({ title: translate("selectFirstFile") });
+            if (first === null) {
+                return undefined;
+            }
+            const second = await dialogs.open({ title: translate("selectSecondFile") });
+            if (second === null) {
+                return undefined;
+            }
+            const side = (path: string) => {
+                const name = path.split(/[\\/]/).pop() ?? path;
+                return fileSide(path, languageOf(name, monaco.languages.getLanguages()), name);
+            };
+            return [await side(first), await side(second)];
+        });
+    }, [compare, fileSide, translate]);
+
+    const closeComparison = React.useCallback(() => {
+        setComparison(undefined);
+        editor?.focus();
+    }, [editor]);
+
     const execute = React.useCallback(
         (key: MenuKeys): boolean => {
             const action = editorActions[key];
@@ -350,6 +436,10 @@ const EditorPageComponent = ({
                 findNextMenu: () => void search.go(1),
                 findPreviousMenu: () => void search.go(-1),
                 insertDateTimeMenu: insertDateTime,
+                compareRightMenu: () => compareTabs(current?.neighborTab(1)),
+                compareLeftMenu: () => compareTabs(current?.neighborTab(-1)),
+                compareFileMenu: compareWithFile,
+                compareFilesMenu: compareFiles,
                 openScriptsFolderMenu: scripts.openFolder,
             };
             commands[key]?.();
@@ -367,6 +457,9 @@ const EditorPageComponent = ({
             scripts.openFolder,
             indent,
             insertDateTime,
+            compareTabs,
+            compareWithFile,
+            compareFiles,
         ]
     );
 
@@ -437,13 +530,19 @@ const EditorPageComponent = ({
                         disabled: path === null,
                         onClick: () => void navigator.clipboard.writeText(path ?? ""),
                     },
+                    {
+                        key: "compare",
+                        label: translate("compareWithActive"),
+                        disabled: id === session?.active,
+                        onClick: () => compareTabs(id),
+                    },
                     { type: "divider" },
                     { key: "left", label: translate("moveLeft"), onClick: () => void current()?.moveTab(id, -1) },
                     { key: "right", label: translate("moveRight"), onClick: () => void current()?.moveTab(id, 1) },
                 ],
             };
         },
-        [translate]
+        [translate, compareTabs, session?.active]
     );
 
     const tabs = React.useMemo(
@@ -451,7 +550,11 @@ const EditorPageComponent = ({
             session?.tabs.map(tab => ({
                 key: tab.id,
                 label: (
-                    <Dropdown menu={tabMenu(tab)} trigger={["contextMenu"]}>
+                    <Dropdown
+                        // React passes a click in the menu on to the tab, which would make it active.
+                        menu={{ ...tabMenu(tab), onClick: ({ domEvent }) => domEvent.stopPropagation() }}
+                        trigger={["contextMenu"]}
+                    >
                         <span className="tab-title" title={tab.path ?? undefined}>
                             {tab.path !== null && tab.modified ? "● " : ""}
                             {tabTitle(tab)}
@@ -524,7 +627,17 @@ const EditorPageComponent = ({
                 <Alert banner type="warning" title={translate("lossyFile", undefined, { encoding: active.encoding })} />
             )}
             {search.visible && <SearchPanel search={search} />}
-            <div className="editor" ref={container} />
+            <div className="editorArea">
+                <div className="editor" ref={container} />
+                {comparison !== undefined && (
+                    <DiffView
+                        left={comparison.left}
+                        right={comparison.right}
+                        settings={settings}
+                        onClose={closeComparison}
+                    />
+                )}
+            </div>
             <SearchResults search={search} />
             <StatusBar
                 editor={editor}
@@ -566,6 +679,13 @@ const EditorPage = styled(EditorPageComponent)`
     min-height: 0;
     .ant-tabs-nav {
         margin-bottom: 0;
+    }
+    .editorArea {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
     }
     .editor {
         flex: 1;

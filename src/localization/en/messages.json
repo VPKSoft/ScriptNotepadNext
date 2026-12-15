@@ -40,5 +40,11 @@
     "scriptFailed": "{{name}} failed",
     "scriptAlreadyRunning": "Another script is running. Wait for it, or stop it first.",
     "scriptRunning": "Running {{name}}…",
-    "scriptTextChanged": "The text changed while {{name}} was running, so its result wasn't used."
+    "scriptTextChanged": "The text changed while {{name}} was running, so its result wasn't used.",
+    "noDifferences": "The texts are the same",
+    "differenceCount": "Differences: {{count}}",
+    "noTabToCompare": "There is no tab on that side to compare with.",
+    "selectFirstFile": "Select the first file to compare",
+    "selectSecondFile": "Select the second file to compare",
+    "binaryCompare": "{{name}} doesn't look like a text file."
 }

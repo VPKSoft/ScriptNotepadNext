@@ -510,3 +510,14 @@ The program, the importer and the C# host have one [semantic version](https://se
 - `scriptnotepad-import --version` shows the version. The About window already did.
 
 Not decided: which version the next release gets. One way is to count the phases (0.5.0 now, 1.0.0 at the end of this phase). Building an MSI of a pre-release hasn't been tried.
+
+### Diff view
+
+The old program compared two tabs side by side or as a list, with next, previous and swap buttons, or two files chosen one after the other. The new one does the same with Monaco's diff editor (`src/components/diff/DiffView.tsx`), shown over the editor instead of in a window of its own.
+
+- View → Compare: with the tab on the right or left (as the old program), with the file on the disk (new: shows what saving would change), and two files. The tab menu has "Compare with the active tab".
+- The toolbar shows the titles and the number of differences, and has previous and next (Shift+F7, F7), swap, side by side or inline, ignoring spaces at the ends of lines, and close (Esc).
+- Files are read by `file_read_text` without opening them; a binary file isn't compared. A file on the disk is read in its tab's encoding if the bytes don't tell their own.
+- Found while testing: a click in a tab's menu also made that tab active, because React passes clicks from the menu's portal to the tab. The menu now stops them.
+
+`scripts/test-diff.mjs` tests the four commands, the tab menu, F7, swapping, the inline view, Esc, a Windows-1252 file, a binary file and cancelled file dialogs. The menu helper of `test-scripts.mjs` moved to `app-driver.mjs` as `app.choose`.

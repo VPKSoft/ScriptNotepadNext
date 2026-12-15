@@ -10,6 +10,7 @@ import {
     faCircleQuestion,
     faClockRotateLeft,
     faCode,
+    faCodeCompare,
     faCopy,
     faDoorOpen,
     faEye,
@@ -345,6 +346,20 @@ export const appMenuItems = (
                 type: "divider",
             },
             {
+                key: "compareMenu",
+                label: localize?.("compareMenu") ?? "Compare",
+                icon: <FontAwesomeIcon icon={faCodeCompare as IconProp} />,
+                children: [
+                    { key: "compareRightMenu", label: localize?.("compareRight") ?? "With the tab on the right" },
+                    { key: "compareLeftMenu", label: localize?.("compareLeft") ?? "With the tab on the left" },
+                    { key: "compareFileMenu", label: localize?.("compareFile") ?? "With the file on the disk" },
+                    { key: "compareFilesMenu", label: localize?.("compareFiles") ?? "Two files…" },
+                ],
+            },
+            {
+                type: "divider",
+            },
+            {
                 key: "zoomInMenu",
                 label: localize?.("zoomIn") ?? "Zoom in",
                 icon: <FontAwesomeIcon icon={faMagnifyingGlassPlus as IconProp} />,
@@ -421,6 +436,11 @@ export type MenuKeys =
     | "saveAsMenu"
     | "saveAllMenu"
     | "reloadMenu"
+    | "compareMenu"
+    | "compareRightMenu"
+    | "compareLeftMenu"
+    | "compareFileMenu"
+    | "compareFilesMenu"
     | "nextTabMenu"
     | "previousTabMenu"
     | "editMenu"

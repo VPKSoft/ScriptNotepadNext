@@ -135,5 +135,18 @@
     "wrapWidth": "Break lines longer than",
     "width": "Characters",
     "showScript": "Show",
-    "downloadDotnet": "Download .NET"
+    "downloadDotnet": "Download .NET",
+    "compareMenu": "Compare",
+    "compareRight": "With the tab on the right",
+    "compareLeft": "With the tab on the left",
+    "compareFile": "With the file on the disk",
+    "compareFiles": "Two files…",
+    "compareWithActive": "Compare with the active tab",
+    "previousDifference": "Previous difference",
+    "nextDifference": "Next difference",
+    "swapSides": "Swap the sides",
+    "sideBySide": "Side by side",
+    "ignoreTrailingSpaces": "Ignore spaces at the ends of lines",
+    "closeComparison": "Close the comparison",
+    "onDisk": "{{name}} on the disk"
 }

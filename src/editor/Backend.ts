@@ -101,6 +101,12 @@ export const backend = {
         invoke<OpenResult>("file_open", { path, language, confirmed }),
     saveFile: (id: string, options: SaveOptions) => invoke<SaveResult>("file_save", { id, ...options }),
     reloadFile: (id: string, encoding?: string) => invoke<Reloaded>("file_reload", { id, encoding }),
+    /** Reads a file without opening it, for comparing. `encoding` is used if the file doesn't tell its own. */
+    readFileText: (path: string, encoding?: string) =>
+        invoke<{ text: string; encoding: string; lossy: boolean; binary: boolean }>("file_read_text", {
+            path,
+            encoding,
+        }),
     keepFile: (id: string) => invoke<SessionView>("file_keep", { id }),
     checkFiles: () => invoke<FileState[]>("files_check"),
     clearRecent: () => invoke<SessionView>("recent_clear"),

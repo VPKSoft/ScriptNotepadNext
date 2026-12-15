@@ -21,6 +21,10 @@ The Scripts menu runs the scripts in the `scripts` folder of the data folder on 
 
 A JSON file with the same name beside a script can give its name in the menu, a shortcut such as `"Ctrl+Shift+1"`, and the command that runs it, such as `["python", "{script}"]`.
 
+## Comparing
+
+View → Compare shows the differences between the tab and the tab on its right or left, between the tab and its file on the disk, or between two files. The menu of a tab compares it with the active tab. F7 and Shift+F7 go from one difference to the next, and Esc closes the comparison.
+
 ## Versions
 
 The program follows [semantic versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md). `npm run new-version -- minor` (or `major`, `patch`, `prerelease`, or a version such as `1.0.0`) changes the version everywhere, and `npm run version-check` checks that it is the same everywhere. Releases are tagged `v1.2.3`.

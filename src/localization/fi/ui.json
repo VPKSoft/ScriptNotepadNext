@@ -135,5 +135,18 @@
     "wrapWidth": "Katkaise rivit, jotka ovat pidempiä kuin",
     "width": "Merkkiä",
     "showScript": "Näytä",
-    "downloadDotnet": "Lataa .NET"
+    "downloadDotnet": "Lataa .NET",
+    "compareMenu": "Vertaa",
+    "compareRight": "Oikealla olevaan välilehteen",
+    "compareLeft": "Vasemmalla olevaan välilehteen",
+    "compareFile": "Levyllä olevaan tiedostoon",
+    "compareFiles": "Kaksi tiedostoa…",
+    "compareWithActive": "Vertaa aktiiviseen välilehteen",
+    "previousDifference": "Edellinen ero",
+    "nextDifference": "Seuraava ero",
+    "swapSides": "Vaihda puolet",
+    "sideBySide": "Rinnakkain",
+    "ignoreTrailingSpaces": "Älä huomioi rivien lopun välilyöntejä",
+    "closeComparison": "Sulje vertailu",
+    "onDisk": "{{name}} levyllä"
 }

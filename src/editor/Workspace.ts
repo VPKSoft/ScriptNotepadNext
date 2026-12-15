@@ -376,6 +376,26 @@ export class Workspace {
         return this.enqueue(() => this.openFile(path));
     }
 
+    // ----- Comparing -----
+
+    /** A copy of the text of a tab, with its language, for comparing. Loads the text if the tab isn't loaded. */
+    async tabText(id: string) {
+        const tab = this.find(id);
+        if (tab === undefined) {
+            return undefined;
+        }
+        const model = this.loaded.get(id)?.model;
+        const text = model === undefined ? await backend.loadBuffer(id) : model.getValue();
+        return { tab: { ...tab }, text, language: model?.getLanguageId() ?? tab.language };
+    }
+
+    /** The id of the tab beside the active one: -1 is the one on the left, 1 the one on the right. */
+    neighborTab(direction: 1 | -1) {
+        const tabs = this.session?.tabs ?? [];
+        const index = tabs.findIndex(tab => tab.id === this.session?.active);
+        return index === -1 ? undefined : tabs[index + direction]?.id;
+    }
+
     // ----- Scripts -----
 
     /** The text that a script changes: the selection in the active tab, or all of its text. */

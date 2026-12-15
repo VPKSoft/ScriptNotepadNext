@@ -244,6 +244,34 @@ pub fn file_reload(
     })
 }
 
+/// The text of a file, for comparing it without opening it in a tab.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileText {
+    text: String,
+    encoding: Encoding,
+    lossy: bool,
+    binary: bool,
+}
+
+/// Reads a file for comparing. `encoding` is the one to prefer if the file doesn't tell its own,
+/// e.g. the encoding of the file's tab.
+#[tauri::command(async)]
+pub fn file_read_text(path: String, encoding: Option<Encoding>) -> CommandResult<FileText> {
+    let size = std::fs::metadata(&path).map_err(describe(&path))?.len();
+    if size > LARGE {
+        return Err(format!("{path}: the file is too large to compare"));
+    }
+    let (bytes, _) = file::read(Path::new(&path)).map_err(describe(&path))?;
+    let decoded = text::decode(&bytes, encoding);
+    Ok(FileText {
+        text: decoded.text,
+        encoding: decoded.format.encoding,
+        lossy: decoded.lossy,
+        binary: decoded.binary,
+    })
+}
+
 /// Keeps the contents of the tab although the file has changed or has been deleted.
 #[tauri::command(async)]
 pub fn file_keep(id: Uuid, sessions: State<'_, Sessions>) -> CommandResult<SessionView> {

@@ -40,5 +40,11 @@
     "scriptFailed": "{{name}} epäonnistui",
     "scriptAlreadyRunning": "Toinen skripti on käynnissä. Odota sitä tai pysäytä se ensin.",
     "scriptRunning": "Ajetaan: {{name}}…",
-    "scriptTextChanged": "Teksti muuttui, kun {{name}} oli käynnissä, joten sen tulosta ei käytetty."
+    "scriptTextChanged": "Teksti muuttui, kun {{name}} oli käynnissä, joten sen tulosta ei käytetty.",
+    "noDifferences": "Tekstit ovat samat",
+    "differenceCount": "Eroja: {{count}}",
+    "noTabToCompare": "Sillä puolella ei ole välilehteä, johon verrata.",
+    "selectFirstFile": "Valitse ensimmäinen verrattava tiedosto",
+    "selectSecondFile": "Valitse toinen verrattava tiedosto",
+    "binaryCompare": "{{name}} ei näytä tekstitiedostolta."
 }

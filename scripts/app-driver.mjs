@@ -143,6 +143,65 @@ export const start = async (folder, { port = PORT, args = [], env = {} } = {}) =
             }
         }
     };
+    // A popup that is still closing would take the next click.
+    const menusClosed = async () => {
+        // A menu stays open while the mouse is on it.
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1000, y: 600 });
+        await waitFor("the menus to close", () =>
+            evaluate(`![...document.querySelectorAll(".ant-menu-submenu-popup")].some(p => p.offsetParent !== null)`)
+        );
+    };
+    const locate = (selector, label) =>
+        evaluate(`(() => {
+            const found = [...document.querySelectorAll(${JSON.stringify(selector)})]
+                .find(e => e.textContent.trim().startsWith(${JSON.stringify(label)}) && e.offsetParent !== null);
+            const box = found?.getBoundingClientRect();
+            return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        })()`);
+    const point = (selector, label, timeout = 5000) => waitFor(label, () => locate(selector, label), timeout);
+    const click = async ({ x, y }) => {
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+        for (const type of ["mousePressed", "mouseReleased"]) {
+            await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+        }
+    };
+    /**
+     * Opens the menus and clicks the item. A menu opens when the mouse is moved on it, but not always when the mouse
+     * is moved by the test, and a click may close a menu that is already open. So it is clicked only if needed.
+     */
+    app.choose = async (menus, item) => {
+        // Right after the start a menu sometimes doesn't open at all, so it is tried again. Nothing has been clicked
+        // when an item isn't found, so a command isn't run twice.
+        for (let attempt = 1; ; attempt++) {
+            try {
+                return await openAndClick(menus, item);
+            } catch (error) {
+                if (attempt === 3) {
+                    throw error;
+                }
+            }
+        }
+    };
+    const openAndClick = async (menus, item) => {
+        await menusClosed();
+        const targets = [...menus.map(menu => [".ant-menu-submenu-title", menu]), [".ant-menu-item", item]];
+        for (let index = 0; index < menus.length; index++) {
+            const title = await point(...targets[index]);
+            await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: title.x, y: title.y });
+            const opened = () => locate(...targets[index + 1]);
+            const deadline = Date.now() + 4000;
+            while (!(await opened()) && Date.now() < deadline) {
+                await sleep(50);
+            }
+            if (!(await opened())) {
+                await click(title);
+            }
+            await point(...targets[index + 1]);
+        }
+        // The menu opens with an animation.
+        await sleep(400);
+        await click(await point(".ant-menu-item", item));
+    };
     app.clickMenu = (menu, item) => app.clickAll([".ant-menu-submenu-title", menu], [".ant-menu-item", item]);
     app.screenshot = async file => {
         const { data } = await send("Page.captureScreenshot");

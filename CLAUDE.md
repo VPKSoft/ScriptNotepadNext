@@ -13,7 +13,7 @@ A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + sty
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
-- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, and `node scripts/test-scripts.mjs` for scripts and the Text menu. All use `scripts/app-driver.mjs`.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, and `node scripts/test-diff.mjs` for comparing. All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
 - `npm run build-csharp-host`: builds the C# script host into `target/csharp-host` (needs the .NET 10 SDK). `tauri build` runs it; `cargo test` skips the C# tests if it hasn't been built.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - `npm run version-check`: checks that every copy of the version is the same. `npm run new-version -- <major|minor|patch|premajor|preminor|prepatch|prerelease|1.2.3> [id]` changes it and moves the Unreleased part of `CHANGELOG.md` under it; it doesn't commit or tag.
@@ -61,6 +61,13 @@ A script gets the selected text, or all of the text of the active tab, with the 
 - Command scripts get the text on stdin and give the result on stdout; a non-zero exit code is an error. Changes in a script's open tab are used before they are saved (C# gets the code, commands run a copy).
 - TypeScript scripts run in the window: `src/scripts/TypeScriptRunner.ts` compiles them with Monaco's TypeScript worker and runs them in a Blob worker without network APIs. The CSP forbids `eval`, so the compiled code is part of the worker's source.
 - The Text menu's commands are pure functions in `src/scripts/TextCommands.ts`, tested in `tests/TextCommands.test.ts`. `src/components/scripts/UseScripts.tsx` runs both kinds and shows the errors.
+
+### Comparing
+
+View → Compare and the tab menu compare the active tab with the tab beside it, another tab, its file on the disk, or two files with each other. `src/components/diff/DiffView.tsx` shows copies of the texts in Monaco's diff editor, drawn over the editor until it is closed (Esc), so nothing in it can change a tab.
+
+- `Workspace.tabText` gives the text of a tab, loading it if the tab isn't loaded. `file_read_text` reads a file without opening it, preferring the encoding of the tab.
+- F7 and Shift+F7 go to the next and previous difference.
 
 ### Importing from the old ScriptNotepad
 
