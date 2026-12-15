@@ -95,9 +95,10 @@ const AboutPopup = ({
     // Report a failure instead of leaving the promise unhandled.
     const notifyUpdateError = React.useCallback(
         (updateError: unknown) => {
-            notification("error", updateError instanceof Error ? updateError.message : String(updateError), 5);
+            const error = updateError instanceof Error ? updateError.message : String(updateError);
+            notification("error", translate("updateFailed", undefined, { error }), 10);
         },
-        [notification]
+        [notification, translate]
     );
 
     // Download the update; installing it is a separate step the user confirms.

@@ -55,6 +55,15 @@ The program is in English and Finnish. By default it uses the language of the sy
 
 The program follows [semantic versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md). `npm run new-version -- minor` (or `major`, `patch`, `prerelease`, or a version such as `1.0.0`) changes the version everywhere, and `npm run version-check` checks that it is the same everywhere. Releases are tagged `v1.2.3`.
 
+## Releases and updates
+
+1. `npm run new-version -- minor` (or another change), check CHANGELOG.md, commit.
+2. Tag and push: `git tag v1.2.3` and `git push origin v1.2.3`.
+3. The release workflow builds and tests the installers on every system and makes a draft release with them and `latest.json`.
+4. Check the draft on GitHub and publish it. Only then do installed copies see the update.
+
+The program looks for a new version when it starts (Preferences → "Check for updates at startup") and tells about it. Help → About downloads it and, after the user confirms, saves the tabs, installs it and starts again. Updates come from the repository's GitHub releases, so it must be public for them to work. Pre-releases are not offered as updates.
+
 ## Importing from ScriptNotepad
 
 Close both programs, then run `scriptnotepad-import` (build it with `cargo build --release -p scriptnotepad_import`). It copies the sessions, open and closed tabs, recent files, search history, code snippets and some settings. The old data is only read. `--dry-run` shows what would be imported, and `--help` lists the other options.

@@ -36,15 +36,26 @@ export type NotificationType = "success" | "info" | "warning" | "error";
  */
 const useNotify = (): [
     React.ReactElement<unknown, string | React.JSXElementConstructor<unknown>>,
-    (type: NotificationType, title: string | null | undefined | Error, duration?: number) => void,
+    (
+        type: NotificationType,
+        title: string | null | undefined | Error,
+        duration?: number,
+        actions?: React.ReactNode
+    ) => void,
 ] => {
     const [api, contextHolder] = notification.useNotification();
 
     const openNotificationWithIcon = React.useCallback(
-        (type: NotificationType, title: string | null | undefined | Error, duration?: number) => {
+        (
+            type: NotificationType,
+            title: string | null | undefined | Error,
+            duration?: number,
+            actions?: React.ReactNode
+        ) => {
             api[type]({
                 message: title instanceof Error ? title?.toString() : title,
                 duration: duration ?? 5,
+                actions,
             });
         },
         [api]

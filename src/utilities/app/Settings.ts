@@ -50,6 +50,8 @@ export type Settings = {
     show_whitespace: boolean;
     /** Whether to show a small picture of the whole text beside the editor. */
     minimap: boolean;
+    /** Whether to look for a new version when the program starts. */
+    check_updates: boolean;
     /** A value indicating whether a load error occurred. */
     error: boolean;
     /** An error message if one occurred. */
@@ -70,6 +72,7 @@ const defaultSettings: Settings = {
     word_wrap: false,
     show_whitespace: false,
     minimap: true,
+    check_updates: true,
     error: false,
     error_message: "",
 };

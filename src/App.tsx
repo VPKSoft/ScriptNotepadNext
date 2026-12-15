@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type } from "@tauri-apps/plugin-os";
-import { Drawer, Modal } from "antd";
+import { Button, Drawer, Modal } from "antd";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
@@ -14,6 +14,7 @@ import { PreferencesPopup } from "./components/popups/PreferencesPopup";
 import type { CommonProps } from "./components/Types";
 import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
 import { useSaveAndClose } from "./hooks/UseSaveAndClose";
+import { useStartupUpdateCheck } from "./hooks/UseStartupUpdateCheck";
 import { useWindowStateSaver } from "./hooks/UseWindowStateListener";
 import { errorText, useTranslate } from "./localization/Localization";
 import { AppMenu } from "./menu/AppMenu";
@@ -158,6 +159,22 @@ const App = ({ className }: AppProps) => {
         [modal, translate]
     );
     useSaveAndClose(saveAll, confirmClose);
+
+    // Tells about a new version; Help → About downloads and installs it.
+    const updateAvailable = React.useCallback(
+        (version: string) => {
+            notification(
+                "info",
+                translate("updateAvailable", undefined, { version }),
+                0,
+                <Button type="primary" size="small" onClick={() => setAboutPopupVisible(true)}>
+                    {translate("showUpdate")}
+                </Button>
+            );
+        },
+        [notification, translate]
+    );
+    useStartupUpdateCheck(settingsLoaded && settings !== null ? settings.check_updates : undefined, updateAvailable);
 
     const saveBeforeUpdate = React.useCallback(async () => {
         await editor.current?.save();

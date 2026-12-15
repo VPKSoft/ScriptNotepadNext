@@ -10,5 +10,6 @@
     "insertSpaces": "Indent with spaces",
     "wordWrap": "Wrap long lines",
     "showWhitespace": "Show spaces and tabs",
-    "minimap": "Minimap"
+    "minimap": "Minimap",
+    "checkUpdates": "Check for updates at startup"
 }

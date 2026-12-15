@@ -161,5 +161,8 @@
     "copy": "Copy",
     "paste": "Paste",
     "lineNumber": "Go to line",
-    "lineRange": "Line 1–{{last}}"
+    "lineRange": "Line 1–{{last}}",
+    "updateAvailable": "Version {{version}} is available.",
+    "showUpdate": "Show",
+    "updateFailed": "The update failed: {{error}}"
 }

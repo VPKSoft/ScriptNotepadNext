@@ -35,7 +35,9 @@
   "plugins": {
     "updater": {
       "active": true,
-      "endpoints": [],
+      "endpoints": [
+        "https://github.com/VPKSoft/ScriptNotepadNext/releases/latest/download/latest.json"
+      ],
       "dialog": false,
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFMEI2QkFFNkYyMzY1NDcKUldSSFpTTnZybXNMWG8yUkYvTjVNdzhLMWVOVklvY2E0dGN2cVZUbnU3dTB6c3k0UjIrYVNJTUYK",
       "windows": {

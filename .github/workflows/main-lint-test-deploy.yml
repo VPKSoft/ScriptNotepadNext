@@ -1,6 +1,10 @@
 name: Lint & Test deployment package
 on:
   workflow_dispatch:
+  # A tag v1.2.3 of the version in package.json also makes a draft release (see the publish job).
+  push:
+    tags:
+      - 'v*'
   
 jobs:
   release:
@@ -94,3 +98,39 @@ jobs:
             target/release/bundle/dmg/*.dmg
             target/release/bundle/macos/*.app.tar.gz
             target/release/bundle/**/*.sig
+
+  publish:
+    # Makes a draft release of a tag with the installers of every system and latest.json, which the updater of every
+    # installed copy reads. Copies see the update only once the draft has been published on GitHub.
+    if: github.ref_type == 'tag'
+    needs: release
+    runs-on: ubuntu-latest
+    environment: Release
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Sync node version
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Download the installers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          path: target/installers
+
+      - name: Prepare the release
+        run: node scripts/release.mjs target/installers target/release-files
+
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" target/release-files/* --draft $prerelease \
+            --title "ScriptNotepad Next ${GITHUB_REF_NAME#v}" --notes-file target/release-notes.md --verify-tag

@@ -161,5 +161,8 @@
     "copy": "Kopioi",
     "paste": "Liitä",
     "lineNumber": "Siirry riville",
-    "lineRange": "Rivi 1–{{last}}"
+    "lineRange": "Rivi 1–{{last}}",
+    "updateAvailable": "Versio {{version}} on saatavilla.",
+    "showUpdate": "Näytä",
+    "updateFailed": "Päivitys epäonnistui: {{error}}"
 }

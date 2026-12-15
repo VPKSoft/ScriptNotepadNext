@@ -31,6 +31,8 @@ pub struct AppConfig {
     show_whitespace: bool,
     /// Whether to show a small picture of the whole text beside the editor.
     minimap: bool,
+    /// Whether to look for a new version when the program starts.
+    check_updates: bool,
     /// A value indicating whether a load error occurred.
     error: bool,
     /// An error message if one occurred.
@@ -53,6 +55,7 @@ impl ::std::default::Default for AppConfig {
             word_wrap: false,
             show_whitespace: false,
             minimap: true,
+            check_updates: true,
         }
     }
 }

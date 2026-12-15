@@ -572,3 +572,16 @@ Not done: file associations and a portable version.
 
 - **Updates:** Tauri's updater accepts only update bundles with a minisign signature made with the private key of the public key in `tauri.conf.json` (key ID `5E0B6BAE6F236547`). The maintainer made the key pair, keeps it in Bitwarden, and set the private key and its password as secrets of the Release environment. The release workflow builds with `tauri.signed.conf.json` and checks every signature with `scripts/verify-signatures.mjs`, which reads the minisign format itself, before the install test. Local builds don't sign, so they need no key.
 - **Installers:** not signed with a code-signing certificate yet. Without one, Windows SmartScreen warns about a new program until it has a reputation, and macOS Gatekeeper refuses to open the app without a right-click → Open. Options: an Authenticode certificate or Azure Trusted Signing for Windows, and an Apple Developer ID with notarization for macOS. They cost money and need the maintainer's own accounts, so they are their decision.
+
+### Updates
+
+The template already had the updater: Help → About looks for an update, downloads it, saves the tabs and installs it when the user confirms. On Windows a watcher restarts the program after the installer. What was missing:
+
+- **Where updates come from:** `latest.json` of the latest published release of github.com/VPKSoft/ScriptNotepadNext. The repository must be public for this to work; the maintainer makes it public.
+- **Releases:** a tag `v1.2.3` runs the release workflow. After the installers have passed on every system, its publish job makes a **draft** release with the installers and `latest.json`, written by `scripts/release.mjs`. Copies see the update only when the maintainer publishes the draft. A pre-release (`1.2.3-beta.1`) is marked as one, and the updater doesn't see it.
+- **At startup:** the program looks for a new version once and shows a notice with a button to About. A failure is silent, because the user may be offline. Preferences → "Check for updates at startup" turns it off.
+- `latest.json` names the setup, the English MSI, the AppImage, the .deb, the .rpm and the macOS app. Each installed copy takes the kind it was installed with.
+
+`scripts/test-updates.mjs` uses a local update server (`SCRIPTNOTEPAD_UPDATE_URL`, which accepts only addresses on this computer and can't change the key). It checks the notice at startup, About, that nothing is downloaded before the user asks, and that an update signed with another key is refused ("The signature was created with a different key than the one provided"). It also checks that the running version isn't offered and that the setting turns the check off. `tests/Release.test.ts` tests `latest.json` and the notes.
+
+Not tested: installing a correctly signed update and starting again. That needs the private key, so the first real releases test it: install one version, publish the next, and update from Help → About.

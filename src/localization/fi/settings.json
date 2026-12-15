@@ -10,5 +10,6 @@
     "insertSpaces": "Sisennä välilyönneillä",
     "wordWrap": "Rivitä pitkät rivit",
     "showWhitespace": "Näytä välilyönnit ja sarkaimet",
-    "minimap": "Pienoiskuva"
+    "minimap": "Pienoiskuva",
+    "checkUpdates": "Tarkista päivitykset käynnistettäessä"
 }

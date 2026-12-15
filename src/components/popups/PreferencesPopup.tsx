@@ -246,6 +246,17 @@ const PreferencesPopupComponent = ({
                                 />
                             </td>
                         </tr>
+                        <tr>
+                            <td>
+                                <div>{translate("checkUpdates")}</div>
+                            </td>
+                            <td>
+                                <Checkbox //
+                                    checked={settingsInternal.check_updates}
+                                    onChange={e => change({ check_updates: e.target.checked })}
+                                />
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
                 <div className="Popup-ButtonRow">

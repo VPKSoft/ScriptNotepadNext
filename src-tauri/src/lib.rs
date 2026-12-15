@@ -12,6 +12,7 @@ pub mod relaunch;
 mod scripts;
 mod search;
 mod session;
+mod updates;
 
 #[tokio::main]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -181,7 +182,7 @@ pub async fn run() {
                 save_settings,
                 schedule_relaunch_after_update,
             ])
-            .run(tauri::generate_context!())
+            .run(updates::context(tauri::generate_context!()))
             .expect("error while running tauri application");
     }
 }
