@@ -255,7 +255,12 @@ export const appMenuItems = (
                     ...MARK_STYLES.map(style => ({
                         key: `mark:${style}` as const,
                         label: localize?.("markStyle", undefined, { style }) ?? `With style ${style}`,
-                        icon: <FontAwesomeIcon icon={faSquare as IconProp} color={MARK_COLORS[style]} />,
+                        icon: (
+                            <FontAwesomeIcon
+                                icon={faSquare as IconProp}
+                                color={MARK_COLORS[style]}
+                            />
+                        ),
                         extra: `Ctrl+${style}`,
                     })),
                     { type: "divider" as const },
@@ -269,7 +274,12 @@ export const appMenuItems = (
                                 style === "search"
                                     ? (localize?.("searchMarks") ?? "Search marks")
                                     : (localize?.("markStyleName", undefined, { style }) ?? `Style ${style}`),
-                            icon: <FontAwesomeIcon icon={faSquare as IconProp} color={MARK_COLORS[style]} />,
+                            icon: (
+                                <FontAwesomeIcon
+                                    icon={faSquare as IconProp}
+                                    color={MARK_COLORS[style]}
+                                />
+                            ),
                         })),
                     },
                     {

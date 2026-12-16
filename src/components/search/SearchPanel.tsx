@@ -50,7 +50,10 @@ let SearchPanel = ({ className, id, search }: SearchPanelProps) => {
     }, [form.folder, change, onError]);
 
     const box = (key: keyof SearchForm, name: LocalizationNames) => (
-        <Checkbox checked={form[key] as boolean} onChange={e => change({ [key]: e.target.checked })}>
+        <Checkbox
+            checked={form[key] as boolean}
+            onChange={e => change({ [key]: e.target.checked })}
+        >
             {translate(name)}
         </Checkbox>
     );
@@ -96,8 +99,15 @@ let SearchPanel = ({ className, id, search }: SearchPanelProps) => {
     const listNeedsFolder = usesFolder(form.scope) && form.folder.trim() === "";
 
     return (
-        <search id={id} className={classNames("SearchPanel", className)} onKeyDown={onKeyDown}>
-            <div className="row" ref={search.input}>
+        <search
+            id={id}
+            className={classNames("SearchPanel", className)}
+            onKeyDown={onKeyDown}
+        >
+            <div
+                className="row"
+                ref={search.input}
+            >
                 {text("text", "searchText", history.searches, onSearchKey)}
                 <Select
                     size="small"
@@ -129,7 +139,11 @@ let SearchPanel = ({ className, id, search }: SearchPanelProps) => {
                             {translate("findAll")}
                         </Button>
                         {searching && (
-                            <Button size="small" className="cancel" onClick={search.cancel}>
+                            <Button
+                                size="small"
+                                className="cancel"
+                                onClick={search.cancel}
+                            >
                                 {translate("stop")}
                             </Button>
                         )}
@@ -160,7 +174,10 @@ let SearchPanel = ({ className, id, search }: SearchPanelProps) => {
                         </Button>
                     </>
                 )}
-                <span className={classNames("count", { error: tabState?.error !== undefined })} title={count()}>
+                <span
+                    className={classNames("count", { error: tabState?.error !== undefined })}
+                    title={count()}
+                >
                     {count()}
                 </span>
                 <Button
@@ -195,7 +212,11 @@ let SearchPanel = ({ className, id, search }: SearchPanelProps) => {
                         </>
                     )}
                     {search.canRevert && (
-                        <Button size="small" className="revert" onClick={() => void search.revert()}>
+                        <Button
+                            size="small"
+                            className="revert"
+                            onClick={() => void search.revert()}
+                        >
                             {translate("revertReplace")}
                         </Button>
                     )}

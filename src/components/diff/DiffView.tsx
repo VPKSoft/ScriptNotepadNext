@@ -121,7 +121,10 @@ let DiffView = ({ className, id, left, right, settings, onClose }: DiffViewProps
             style={{ backgroundColor: token.colorBgContainer, color: token.colorText }}
         >
             <div className="toolbar">
-                <span className="titles" title={`${original.title}\n${modified.title}`}>
+                <span
+                    className="titles"
+                    title={`${original.title}\n${modified.title}`}
+                >
                     <span className="title">{original.title}</span>
                     <span className="arrow">↔</span>
                     <span className="title">{modified.title}</span>
@@ -153,7 +156,10 @@ let DiffView = ({ className, id, left, right, settings, onClose }: DiffViewProps
                         onClick={() => setSwapped(value => !value)}
                     />
                 </Tooltip>
-                <Checkbox checked={sideBySide} onChange={event => setSideBySide(event.target.checked)}>
+                <Checkbox
+                    checked={sideBySide}
+                    onChange={event => setSideBySide(event.target.checked)}
+                >
                     {translate("sideBySide")}
                 </Checkbox>
                 <Checkbox
@@ -172,7 +178,10 @@ let DiffView = ({ className, id, left, right, settings, onClose }: DiffViewProps
                     />
                 </Tooltip>
             </div>
-            <div className="diff" ref={container} />
+            <div
+                className="diff"
+                ref={container}
+            />
         </div>
     );
 };

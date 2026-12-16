@@ -129,7 +129,11 @@ let App = ({ className, id }: AppProps) => {
                 "info",
                 translate("updateAvailable", undefined, { version }),
                 0,
-                <Button type="primary" size="small" onClick={() => setAboutPopupVisible(true)}>
+                <Button
+                    type="primary"
+                    size="small"
+                    onClick={() => setAboutPopupVisible(true)}
+                >
                     {translate("showUpdate")}
                 </Button>
             );
@@ -290,7 +294,10 @@ let App = ({ className, id }: AppProps) => {
                 className={classNames("App", className)}
             >
                 {testing === true && (
-                    <FeasibilityPage id="feasibility-page" darkMode={previewDarkMode ?? settings.dark_mode ?? false} />
+                    <FeasibilityPage
+                        id="feasibility-page"
+                        darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                    />
                 )}
                 {testing === false && (
                     <EditorPage //

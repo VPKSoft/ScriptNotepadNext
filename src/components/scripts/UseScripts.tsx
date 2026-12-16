@@ -141,7 +141,10 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                     duration: 0,
                     closable: false,
                     actions: (
-                        <Button size="small" onClick={stop}>
+                        <Button
+                            size="small"
+                            onClick={stop}
+                        >
                             {translate("stop")}
                         </Button>
                     ),

@@ -547,7 +547,10 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                         menu={{ ...tabMenu(tab), onClick: ({ domEvent }) => domEvent.stopPropagation() }}
                         trigger={["contextMenu"]}
                     >
-                        <span className="tab-title" title={tab.path ?? undefined}>
+                        <span
+                            className="tab-title"
+                            title={tab.path ?? undefined}
+                        >
                             {tab.path !== null && tab.modified ? "● " : ""}
                             {tabTitle(tab)}
                         </span>
@@ -560,7 +563,10 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
     const conflict = active && state?.conflicts.get(active.id);
 
     return (
-        <div id={id} className={classNames("EditorPage", className)}>
+        <div
+            id={id}
+            className={classNames("EditorPage", className)}
+        >
             {modalContext}
             {scripts.contextHolder}
             <Tabs
@@ -588,10 +594,16 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                     title={translate("fileChanged")}
                     action={
                         <>
-                            <Button size="small" onClick={() => void workspace.current?.reloadFile(active.id)}>
+                            <Button
+                                size="small"
+                                onClick={() => void workspace.current?.reloadFile(active.id)}
+                            >
                                 {translate("loadFromDisk")}
                             </Button>
-                            <Button size="small" onClick={() => void workspace.current?.keepContents(active.id)}>
+                            <Button
+                                size="small"
+                                onClick={() => void workspace.current?.keepContents(active.id)}
+                            >
                                 {translate("keepThisText")}
                             </Button>
                         </>
@@ -605,10 +617,16 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                     title={translate("fileDeleted")}
                     action={
                         <>
-                            <Button size="small" onClick={() => void workspace.current?.keepContents(active.id)}>
+                            <Button
+                                size="small"
+                                onClick={() => void workspace.current?.keepContents(active.id)}
+                            >
                                 {translate("keepTab")}
                             </Button>
-                            <Button size="small" onClick={() => void workspace.current?.closeTab(active.id)}>
+                            <Button
+                                size="small"
+                                onClick={() => void workspace.current?.closeTab(active.id)}
+                            >
                                 {translate("closeTab")}
                             </Button>
                         </>
@@ -616,12 +634,27 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                 />
             )}
             {active?.lossy && (
-                <Alert banner type="warning" title={translate("lossyFile", undefined, { encoding: active.encoding })} />
+                <Alert
+                    banner
+                    type="warning"
+                    title={translate("lossyFile", undefined, { encoding: active.encoding })}
+                />
             )}
-            {search.visible && <SearchPanel id="search-panel" search={search} />}
+            {search.visible && (
+                <SearchPanel
+                    id="search-panel"
+                    search={search}
+                />
+            )}
             <div className="editorArea">
-                <Dropdown menu={editorMenu} trigger={["contextMenu"]}>
-                    <div className="editor" ref={container} />
+                <Dropdown
+                    menu={editorMenu}
+                    trigger={["contextMenu"]}
+                >
+                    <div
+                        className="editor"
+                        ref={container}
+                    />
                 </Dropdown>
                 {comparison !== undefined && (
                     <DiffView
@@ -633,7 +666,10 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                     />
                 )}
             </div>
-            <SearchResults id="search-results" search={search} />
+            <SearchResults
+                id="search-results"
+                search={search}
+            />
             <StatusBar
                 id="status-bar"
                 editor={editor}
