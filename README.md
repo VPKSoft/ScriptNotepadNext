@@ -36,7 +36,17 @@ The Scripts menu runs the scripts in the `scripts` folder of the data folder on 
 - TypeScript and JavaScript scripts (`.ts`, `.js`) export a function that gets `{ text, eol, selected, fileName, languageId }` and returns a string, or an array of lines that are joined with `\n`. They can't use files or the network, and they work on every system.
 - Other scripts, such as `.ps1`, `.py`, `.sh` or `.cs`, get the text on their standard input and write the result to their standard output. `SCRIPTNOTEPAD_EOL` (`lf`, `crlf` or `cr`), `SCRIPTNOTEPAD_FILE` and `SCRIPTNOTEPAD_LANGUAGE` tell about the tab. C# scripts are .NET file-based apps run with `dotnet run`, so they need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0); their compile errors are shown at their lines. Desktop systems only.
 
-Comments at the start of a script can give its name in the menu, a shortcut, and the command that runs it:
+Scripts → New script makes one from a template (TypeScript, C# or a command script) and opens it; Scripts → Open the scripts folder shows where they are. A TypeScript script looks like this:
+
+```ts
+// @name Quote lines
+// @shortcut Ctrl+Shift+Q
+export default function run(input: ScriptInput): string[] {
+    return input.text.split("\n").map(line => `> ${line}`);
+}
+```
+
+Comments at the start of a script, in any language's comment style, can give its name in the menu, a shortcut, and the command that runs it:
 
 ```python
 # @name Sort numbers
@@ -44,7 +54,15 @@ Comments at the start of a script can give its name in the menu, a shortcut, and
 # @command python {script}
 ```
 
-The C# snippets of the old ScriptNotepad don't run in this program.
+A shortcut must use Ctrl or be a function key, and the program's own shortcuts come first. In `@command`, `{script}` is the path of the script and `{file}` the path of the tab's file; parts with spaces go in double quotes. Without `@command`, the program is chosen by the extension.
+
+A script that fails, is stopped or runs for 30 seconds leaves the text as it was. When an error has a line in the script, such as a compile error or a TypeScript runtime error, "Show" opens the script there.
+
+### Scripts from earlier versions
+
+- The C# snippets of the old ScriptNotepad (`.csx`, with `ManipulateText` or `ManipulateLineLines`) don't run in this program, and `scriptnotepad-import` doesn't copy them. Rewrite them in TypeScript, or as a C# file-based app that reads the standard input: the C# template shows how.
+- Versions 0.7.x read a JSON file beside each script. Since 0.8.0 those files are ignored, so move their name and shortcut into `@name` and `@shortcut` comments. `.csx` files no longer appear in the menu.
+- TypeScript scripts written for 0.7.x that use `input.lines` must split `input.text` at `\n` instead.
 
 ## Marks
 
