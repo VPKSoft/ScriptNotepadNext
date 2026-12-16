@@ -1,4 +1,4 @@
-import { type Eol, onlyEol, withEol } from "../scripts/Text.ts";
+import { type Eol, withEol } from "../scripts/Text.ts";
 import { monaco } from "../utilities/app/Monaco";
 import { AutoSaver } from "./AutoSaver";
 import {
@@ -23,14 +23,13 @@ const RETRY_DELAY = 5000;
 const MAX_AUTOMATIC_RELOAD = 10_000_000;
 const REMEMBERED_REVISIONS = 100;
 
-/** The text that a script changes. */
+/** The text that a script changes: each selection, or all of the text, with `\n` as the line ending. */
 export type ScriptTarget = {
     id: string;
-    range: monaco.IRange;
-    /** Whether the text is the selection; otherwise it is all of the text. */
+    /** One for each selection, or one for all of the text. */
+    parts: { range: monaco.IRange; text: string }[];
+    /** Whether the parts are selections; otherwise the only part is all of the text. */
     selected: boolean;
-    /** With the line endings of the tab's file. */
-    text: string;
     eol: Eol;
     version: number;
     path: string | undefined;
@@ -406,7 +405,7 @@ export class Workspace {
 
     // ----- Scripts -----
 
-    /** The text that a script changes: the selection in the active tab, or all of its text. */
+    /** The text that a script changes: the selections in the active tab, or all of its text. */
     scriptTarget(): ScriptTarget | undefined {
         const id = this.shown;
         const tab = this.find(id);
@@ -414,15 +413,16 @@ export class Workspace {
         if (id === undefined || tab === undefined || model === null) {
             return undefined;
         }
-        const selection = this.editor.getSelection();
-        const selected = selection !== null && !selection.isEmpty();
-        const range = selected ? selection : model.getFullModelRange();
+        const selections = (this.editor.getSelections() ?? []).filter(selection => !selection.isEmpty());
+        const selected = selections.length > 0;
+        const ranges: monaco.IRange[] = selected ? selections : [model.getFullModelRange()];
         return {
             id,
-            range,
+            parts: ranges.map(range => ({
+                range,
+                text: model.getValueInRange(range, monaco.editor.EndOfLinePreference.LF),
+            })),
             selected,
-            // Scripts get the line endings of the file, as in the old program.
-            text: withEol(model.getValueInRange(range), tab.eol),
             eol: tab.eol,
             version: model.getVersionId(),
             path: tab.path ?? undefined,
@@ -431,51 +431,62 @@ export class Workspace {
     }
 
     /**
-     * Replaces the text that a script changed so that it can be undone.
+     * Replaces the texts that a script changed, one for each part of the target, as one edit that can be undone.
      * @returns `false` if the text has changed after the script got it, so the result doesn't fit it.
      */
-    async applyScript(target: ScriptTarget, text: string): Promise<boolean> {
+    async applyScript(target: ScriptTarget, texts: string[]): Promise<boolean> {
         let applied = false;
         await this.enqueue(async () => {
             const loaded = this.loaded.get(target.id);
-            const tab = this.find(target.id);
-            if (loaded === undefined || tab === undefined || loaded.model.getVersionId() !== target.version) {
+            if (
+                loaded === undefined ||
+                loaded.model.getVersionId() !== target.version ||
+                texts.length !== target.parts.length
+            ) {
                 return;
             }
             const { model } = loaded;
             applied = true;
-            const newText = withEol(text, model.getEOL() === "\r\n" ? "crlf" : "lf");
-            if (model.getValueInRange(target.range) !== newText) {
-                const shown = this.shown === target.id;
-                const position = shown ? this.editor.getPosition() : null;
-                const start = model.getOffsetAt({
-                    lineNumber: target.range.startLineNumber,
-                    column: target.range.startColumn,
-                });
-                // The changed selection stays selected; otherwise the cursor stays where it was.
-                const after = () => {
-                    if (!target.selected) {
-                        const { lineNumber, column } = model.validatePosition(position ?? { lineNumber: 1, column: 1 });
-                        return new monaco.Selection(lineNumber, column, lineNumber, column);
-                    }
-                    const from = model.getPositionAt(start);
-                    const to = model.getPositionAt(start + newText.length);
-                    return new monaco.Selection(from.lineNumber, from.column, to.lineNumber, to.column);
-                };
-                model.pushStackElement();
-                model.pushEditOperations(this.editor.getSelections(), [{ range: target.range, text: newText }], () => [
-                    after(),
-                ]);
-                model.pushStackElement();
-                if (shown) {
-                    this.editor.setSelection(after());
-                    this.editor.focus();
-                }
+            const eol = model.getEOL() === "\r\n" ? "crlf" : "lf";
+            const parts = target.parts
+                .map(({ range }, index) => ({
+                    range,
+                    text: withEol(texts[index], eol),
+                    start: model.getOffsetAt({ lineNumber: range.startLineNumber, column: range.startColumn }),
+                    end: model.getOffsetAt({ lineNumber: range.endLineNumber, column: range.endColumn }),
+                }))
+                .sort((a, b) => a.start - b.start);
+            const edits = parts.filter(({ range, text }) => model.getValueInRange(range) !== text);
+            if (edits.length === 0) {
+                return;
             }
-            // A script that changes the line endings of all of the text changes those of the file, as in the old program.
-            const eol = target.selected ? undefined : onlyEol(text);
-            if (eol !== undefined && eol !== tab.eol) {
-                this.update(await this.changeFormat(tab, { eol }));
+            const shown = this.shown === target.id;
+            const position = shown ? this.editor.getPosition() : null;
+            const selections = shown ? this.editor.getSelections() : null;
+            // The changed selections stay selected; otherwise the cursor stays where it was.
+            const after = () => {
+                if (!target.selected) {
+                    const { lineNumber, column } = model.validatePosition(position ?? { lineNumber: 1, column: 1 });
+                    return [new monaco.Selection(lineNumber, column, lineNumber, column)];
+                }
+                let shift = 0;
+                return parts.map(({ start, end, text }) => {
+                    const from = model.getPositionAt(start + shift);
+                    const to = model.getPositionAt(start + shift + text.length);
+                    shift += text.length - (end - start);
+                    return new monaco.Selection(from.lineNumber, from.column, to.lineNumber, to.column);
+                });
+            };
+            model.pushStackElement();
+            model.pushEditOperations(
+                selections,
+                edits.map(({ range, text }) => ({ range, text })),
+                () => after()
+            );
+            model.pushStackElement();
+            if (shown) {
+                this.editor.setSelections(after());
+                this.editor.focus();
             }
         });
         return applied;

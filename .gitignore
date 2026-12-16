@@ -26,6 +26,3 @@ target
 *.sln
 *.sw?
 
-# The C# script host
-csharp-host/bin
-csharp-host/obj

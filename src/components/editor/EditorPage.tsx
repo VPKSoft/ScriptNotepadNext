@@ -76,9 +76,8 @@ type NameDialog = {
 const DEFAULT_WRAP_WIDTH = "80";
 
 const newScripts: Partial<Record<MenuKeys, ScriptTemplate>> = {
-    newCsharpTextScriptMenu: "csharpText",
-    newCsharpLinesScriptMenu: "csharpLines",
     newTypeScriptScriptMenu: "typescript",
+    newCsharpScriptMenu: "csharp",
     newCommandScriptMenu: "command",
 };
 
@@ -542,7 +541,7 @@ const EditorPageComponent = ({
         } else if (dialog.kind === "wrapWidth") {
             void scripts.runText("wrapLines", { indent, width: Number(name) });
         } else if (dialog.kind === "newScript") {
-            void scripts.create(dialog.template ?? "csharpText", name);
+            void scripts.create(dialog.template ?? "typescript", name);
         } else if (dialog.kind === "newSession") {
             void workspace.current?.createSession(name);
         } else if (dialog.kind === "renameSession") {

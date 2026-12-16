@@ -1,56 +1,24 @@
 //! Commands for the scripts in the scripts folder of the data folder. The engine is in the
-//! `notepad_scripts` crate; TypeScript scripts run in the user interface.
+//! `notepad_scripts` crate; TypeScript and JavaScript scripts run in the user interface.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use notepad_scripts::csharp::{find_host, IDLE};
-use notepad_scripts::{CsharpHost, Failure, FailureKind, Language, Script, Template};
-use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use notepad_scripts::{Failure, FailureKind, Language, Script, Tab, Template};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, State};
 
 use crate::session::{data_dir, CommandError, CommandResult};
 
-/// The path of the C# host's executable, if it isn't in one of the usual places.
-const HOST_VARIABLE: &str = "SCRIPTNOTEPAD_CSHARP_HOST";
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// Mobile systems can't run other programs.
+const COMMANDS: bool = cfg!(desktop);
 
 #[derive(Default)]
 pub struct Scripts {
-    /// Created when the first C# script is run.
-    csharp: OnceLock<CsharpHost>,
     cancel: Mutex<Arc<AtomicBool>>,
-}
-
-impl Scripts {
-    fn csharp(&self, app: &AppHandle) -> &CsharpHost {
-        self.csharp
-            .get_or_init(|| CsharpHost::new(host_executable(app), IDLE))
-    }
-}
-
-/// The C# host: given by an environment variable, installed with the program, or built in `target/csharp-host` when
-/// developing.
-fn host_executable(app: &AppHandle) -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os(HOST_VARIABLE) {
-        return Some(PathBuf::from(path));
-    }
-    let mut folders = Vec::new();
-    if let Ok(resources) = app.path().resource_dir() {
-        folders.push(resources.join("csharp-host"));
-    }
-    if let Some(program) = std::env::current_exe()
-        .ok()
-        .and_then(|path| path.parent().map(PathBuf::from))
-    {
-        folders.push(program.join("csharp-host"));
-        if let Some(parent) = program.parent() {
-            folders.push(parent.join("csharp-host"));
-        }
-    }
-    folders.iter().find_map(|folder| find_host(folder))
 }
 
 /// The scripts folder, created if needed. Canonical, as the paths of the tabs are.
@@ -69,8 +37,8 @@ pub struct ScriptList {
 #[tauri::command(async)]
 pub fn scripts_list(app: AppHandle) -> CommandResult<ScriptList> {
     let folder = folder(&app)?;
-    let scripts =
-        notepad_scripts::list(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let scripts = notepad_scripts::list(&folder, COMMANDS)
+        .map_err(|error| format!("{}: {error}", folder.display()))?;
     Ok(ScriptList { folder, scripts })
 }
 
@@ -85,20 +53,35 @@ pub fn script_create(template: Template, name: String, app: AppHandle) -> Comman
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RunResult {
-    Done { text: String },
-    Failed { failure: Failure },
+    /// The new texts, one for each text the script got.
+    Done {
+        texts: Vec<String>,
+    },
+    Failed {
+        failure: Failure,
+    },
 }
 
-/// Runs a C# or command script on a text.
+/// The tab whose text a command script changes.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetTab {
+    file: Option<String>,
+    /// "lf", "crlf" or "cr".
+    eol: String,
+    language_id: String,
+}
+
+/// Runs a command script once for each text, for example for each selection.
 ///
 /// `code` is the text of the script when it is open in a tab, because it may have changes that
-/// haven't been saved. `file` is the file of the tab whose text is changed.
+/// haven't been saved.
 #[tauri::command(async)]
-pub fn script_run(
+pub fn command_script_run(
     path: PathBuf,
     code: Option<String>,
-    text: String,
-    file: Option<String>,
+    texts: Vec<String>,
+    tab: TargetTab,
     app: AppHandle,
     scripts: State<'_, Scripts>,
 ) -> CommandResult<RunResult> {
@@ -112,8 +95,10 @@ pub fn script_run(
         current.clone()
     };
     let folder = folder(&app)?;
-    let all = notepad_scripts::list(&folder).map_err(|error| error.to_string())?;
-    let script = all.into_iter().find(|script| script.path == path);
+    let all = notepad_scripts::list(&folder, COMMANDS).map_err(|error| error.to_string())?;
+    let script = all
+        .into_iter()
+        .find(|script| script.path == path && script.language == Language::Command);
     let script = script.ok_or_else(|| {
         CommandError::translated(
             "scriptMissing",
@@ -121,41 +106,36 @@ pub fn script_run(
             format!("{}: the script doesn't exist", path.display()),
         )
     })?;
-    let result = match script.language {
-        Language::Csharp => {
-            let code = match code {
-                Some(code) => code,
-                None => std::fs::read_to_string(&path)
-                    .map_err(|error| format!("{}: {error}", path.display()))?,
-            };
-            let lines = script.gets_lines(&code);
-            scripts
-                .csharp(&app)
-                .run(&code, lines, &text, TIMEOUT, &cancel)
-        }
-        Language::Command => run_command(&script, code, &text, file.as_deref(), &app, &cancel),
-        Language::Typescript => Err(Failure::new(
-            FailureKind::Start,
-            "TypeScript scripts run in the window",
-        )),
+    let tab = Tab {
+        file: tab.file.as_deref(),
+        eol: &tab.eol,
+        language: &tab.language_id,
     };
-    Ok(match result {
-        Ok(text) => RunResult::Done { text },
-        Err(failure) => RunResult::Failed { failure },
-    })
+    Ok(
+        match run_command(&script, code, &texts, &tab, &app, &cancel) {
+            Ok(texts) => RunResult::Done { texts },
+            Err(failure) => RunResult::Failed { failure },
+        },
+    )
 }
 
 fn run_command(
     script: &Script,
     code: Option<String>,
-    text: &str,
-    file: Option<&str>,
+    texts: &[String],
+    tab: &Tab,
     app: &AppHandle,
     cancel: &AtomicBool,
-) -> Result<String, Failure> {
+) -> Result<Vec<String>, Failure> {
     let command = script.command.as_deref().unwrap_or_default();
+    let run_all = |path: &std::path::Path| {
+        texts
+            .iter()
+            .map(|text| notepad_scripts::run_command(command, path, tab, text, TIMEOUT, cancel))
+            .collect()
+    };
     let Some(code) = code else {
-        return notepad_scripts::run_command(command, &script.path, file, text, TIMEOUT, cancel);
+        return run_all(&script.path);
     };
     // The changes in the tab are run from a copy with the same name, so that the program sees the
     // same file type.
@@ -167,12 +147,12 @@ fn run_command(
     std::fs::create_dir_all(&copies).map_err(|error| failure(&error))?;
     let copy = copies.join(script.path.file_name().unwrap_or_default());
     std::fs::write(&copy, code).map_err(|error| failure(&error))?;
-    let result = notepad_scripts::run_command(command, &copy, file, text, TIMEOUT, cancel);
+    let result = run_all(&copy);
     let _ = std::fs::remove_file(&copy);
     result
 }
 
-/// The text of a script file, for running a TypeScript script.
+/// The text of a script file, for running a TypeScript or JavaScript script.
 #[tauri::command(async)]
 pub fn script_read(path: PathBuf) -> CommandResult<String> {
     std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()).into())

@@ -10,8 +10,7 @@ const IDENTIFIER: &str = "net.vpksoft.scriptnotepadnext";
 /// The same as in the new program.
 const DATA_DIR_VARIABLE: &str = "SCRIPTNOTEPAD_DATA_DIR";
 
-const HELP: &str =
-    "Copies the tabs, closed tabs, recent files, search history, code snippets and some settings
+const HELP: &str = "Copies the tabs, closed tabs, recent files, search history and some settings
 of the old ScriptNotepad to ScriptNotepad Next. The old data is only read.
 
 Close both programs first.

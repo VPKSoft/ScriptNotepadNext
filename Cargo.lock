@@ -2518,7 +2518,7 @@ dependencies = [
 
 [[package]]
 name = "notepad_documents"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -2529,16 +2529,15 @@ dependencies = [
 
 [[package]]
 name = "notepad_scripts"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "serde",
- "serde_json",
  "tempfile",
 ]
 
 [[package]]
 name = "notepad_search"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "fancy-regex",
  "ignore",
@@ -2548,7 +2547,7 @@ dependencies = [
 
 [[package]]
 name = "notepad_storage"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "notepad_documents",
  "serde",
@@ -3608,7 +3607,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "script_notepad_next"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "dunce",
  "notepad_documents",
@@ -3634,7 +3633,7 @@ dependencies = [
 
 [[package]]
 name = "scriptnotepad_import"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "chrono",
  "dirs",

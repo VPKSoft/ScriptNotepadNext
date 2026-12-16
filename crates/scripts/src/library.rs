@@ -1,14 +1,16 @@
 //! The scripts in the scripts folder.
 //!
-//! A script is an ordinary file. An optional JSON file with the same name beside it gives its name
-//! in the menu, a shortcut, and for other languages the command that runs it:
+//! A script is an ordinary file. Comments at its start may give its name in the menu, a shortcut,
+//! and the command that runs it, in any language's comments:
 //!
-//! ```json
-//! { "name": "Sort numbers", "shortcut": "Ctrl+Shift+1", "command": ["python", "{script}"] }
+//! ```text
+//! # @name Sort numbers
+//! # @shortcut Ctrl+Shift+1
+//! # @command python {script}
 //! ```
 
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -16,9 +18,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Language {
-    /// Runs in the C# host, as in the old program.
-    Csharp,
-    /// Runs in the user interface, in a web worker.
+    /// TypeScript or JavaScript, run in the user interface in a web worker.
     Typescript,
     /// An external program gets the text on its standard input.
     Command,
@@ -34,45 +34,103 @@ pub struct Script {
     pub shortcut: Option<String>,
     /// The program and its arguments for a command script.
     pub command: Option<Vec<String>>,
-    /// What a C# script gets, if its JSON file says it; see [`Script::gets_lines`].
-    pub input: Option<Input>,
 }
 
-/// What a C# script gets: the whole text, or a list of lines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Input {
-    Text,
-    Lines,
+/// What the comments at the start of a script say about it.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Header {
+    pub name: Option<String>,
+    pub shortcut: Option<String>,
+    pub command: Option<Vec<String>>,
 }
 
-impl Script {
-    /// Whether a C# script gets a list of lines. The old program stored this with the script; the importer writes it
-    /// to the JSON file. Otherwise the class in the code tells it.
-    pub fn gets_lines(&self, code: &str) -> bool {
-        match self.input {
-            Some(input) => input == Input::Lines,
-            None => {
-                code.contains("class ManipulateLineLines") && !code.contains("class ManipulateText")
+/// The most of a script that is read for its header.
+const HEADER_LENGTH: u64 = 16 * 1024;
+
+/// The text of a comment line, or `None` if the line isn't a comment.
+fn comment(line: &str) -> Option<&str> {
+    let line = line.trim();
+    // Block comments of C-like languages and PowerShell, then line comments.
+    for marker in [
+        "/**", "/*", "*/", "<#", "#>", "//", "--", "::", "#", ";", "*",
+    ] {
+        if let Some(rest) = line.strip_prefix(marker) {
+            return Some(rest);
+        }
+    }
+    let lower = line.to_ascii_lowercase();
+    (lower == "rem" || lower.starts_with("rem ")).then(|| &line[3..])
+}
+
+/// Splits a command into its parts at spaces; double quotes keep spaces in a part.
+pub fn split_command(command: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut part = String::new();
+    let mut quoted = false;
+    let mut started = false;
+    for c in command.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                started = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if started {
+                    parts.push(std::mem::take(&mut part));
+                    started = false;
+                }
+            }
+            c => {
+                part.push(c);
+                started = true;
             }
         }
     }
+    if started {
+        parts.push(part);
+    }
+    parts
 }
 
-#[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Manifest {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    shortcut: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    command: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    input: Option<Input>,
+/// Reads the header from the comment lines at the start of a script, up to the first line that isn't
+/// a comment or empty.
+pub fn parse_header(text: &str) -> Header {
+    let mut header = Header::default();
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Some(comment) = comment(line) else { break };
+        let comment = comment.trim();
+        let Some(tag) = comment.strip_prefix('@') else {
+            continue;
+        };
+        let (key, value) = tag.split_once(char::is_whitespace).unwrap_or((tag, ""));
+        let value = value.trim();
+        if value.is_empty() {
+            continue;
+        }
+        match key {
+            "name" => header.name = Some(value.into()),
+            "shortcut" => header.shortcut = Some(value.into()),
+            "command" => header.command = Some(split_command(value)),
+            _ => {}
+        }
+    }
+    header
 }
 
-/// The command that runs a script, by its extension, if the manifest doesn't give one.
+fn read_header(path: &Path) -> io::Result<Header> {
+    let mut start = Vec::new();
+    File::open(path)?
+        .take(HEADER_LENGTH)
+        .read_to_end(&mut start)?;
+    // A cut character at the end or a byte order mark doesn't matter.
+    let text = String::from_utf8_lossy(&start);
+    Ok(parse_header(text.trim_start_matches('\u{feff}')))
+}
+
+/// The command that runs a script, by its extension, if the header doesn't give one.
 fn default_command(extension: &str) -> Option<Vec<String>> {
     let command: &[&str] = match extension {
         "ps1" if cfg!(windows) => &[
@@ -89,21 +147,16 @@ fn default_command(extension: &str) -> Option<Vec<String>> {
         "bat" | "cmd" if cfg!(windows) => &["cmd", "/d", "/c", "{script}"],
         "rb" => &["ruby", "{script}"],
         "pl" => &["perl", "{script}"],
+        // A file-based app of .NET 10 or newer.
+        "cs" => &["dotnet", "run", "{script}"],
         _ => return None,
     };
     Some(command.iter().map(|part| (*part).to_string()).collect())
 }
 
-fn read_manifest(path: &Path) -> Manifest {
-    // A broken manifest makes the script appear with its defaults, which is easy to notice and fix.
-    fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
-}
-
-/// The scripts in the folder, sorted by name. A missing folder has none.
-pub fn list(folder: &Path) -> io::Result<Vec<Script>> {
+/// The scripts in the folder, sorted by name. A missing folder has none. `commands` includes the
+/// scripts that run an external program, which mobile systems can't do.
+pub fn list(folder: &Path, commands: bool) -> io::Result<Vec<Script>> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -119,14 +172,14 @@ pub fn list(folder: &Path) -> io::Result<Vec<Script>> {
             .extension()
             .map(|e| e.to_string_lossy().to_lowercase())
             .unwrap_or_default();
-        if extension == "json" {
+        // A script that can't be read is left out; it may be being written.
+        let Ok(header) = read_header(&path) else {
             continue;
-        }
-        let manifest = read_manifest(&path.with_extension("json"));
+        };
         let (language, command) = match extension.as_str() {
-            "csx" => (Language::Csharp, None),
             "ts" | "js" => (Language::Typescript, None),
-            _ => match manifest
+            _ if !commands => continue,
+            _ => match header
                 .command
                 .clone()
                 .or_else(|| default_command(&extension))
@@ -141,14 +194,10 @@ pub fn list(folder: &Path) -> io::Result<Vec<Script>> {
             .to_string_lossy()
             .into_owned();
         scripts.push(Script {
-            name: manifest
-                .name
-                .filter(|name| !name.trim().is_empty())
-                .unwrap_or(stem),
+            name: header.name.unwrap_or(stem),
             language,
-            shortcut: manifest.shortcut,
+            shortcut: header.shortcut,
             command,
-            input: manifest.input,
             path,
         });
     }
@@ -160,11 +209,9 @@ pub fn list(folder: &Path) -> io::Result<Vec<Script>> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Template {
-    /// A C# script that gets the whole text.
-    CsharpText,
-    /// A C# script that gets a list of lines.
-    CsharpLines,
     Typescript,
+    /// A file-based app of .NET 10 or newer.
+    Csharp,
     /// PowerShell on Windows, a shell script elsewhere.
     Command,
 }
@@ -189,16 +236,26 @@ fn file_name(name: &str) -> String {
     }
 }
 
-/// Creates a script from a template, with a file name that isn't taken. Returns its path.
+/// Creates a script from a template, with a file name that isn't taken, and its name in the header.
+/// Returns its path.
 pub fn create(folder: &Path, template: Template, name: &str) -> io::Result<PathBuf> {
     let (contents, extension) = match template {
-        Template::CsharpText => (include_str!("../templates/text.csx"), "csx"),
-        Template::CsharpLines => (include_str!("../templates/lines.csx"), "csx"),
         Template::Typescript => (include_str!("../templates/script.ts"), "ts"),
+        Template::Csharp => (include_str!("../templates/script.cs"), "cs"),
         Template::Command if cfg!(windows) => (include_str!("../templates/script.ps1"), "ps1"),
         Template::Command => (include_str!("../templates/script.sh"), "sh"),
     };
     fs::create_dir_all(folder)?;
+    let header_name: String = name
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let header_name = header_name.trim();
+    let header_name = if header_name.is_empty() {
+        "Script"
+    } else {
+        header_name
+    };
     let base = file_name(name);
     for number in 1.. {
         let stem = if number == 1 {
@@ -207,26 +264,29 @@ pub fn create(folder: &Path, template: Template, name: &str) -> io::Result<PathB
             format!("{base} ({number})")
         };
         let path = folder.join(format!("{stem}.{extension}"));
-        let manifest = path.with_extension("json");
-        if path.exists() || manifest.exists() {
+        if path.exists() {
             continue;
         }
+        let contents = contents.replace("{{name}}", header_name);
         // The templates have Unix line endings; the editor keeps what the file has.
         let contents = if cfg!(windows) {
             contents.replace('\n', "\r\n")
         } else {
-            contents.into()
+            contents
         };
-        fs::write(&path, contents)?;
-        if stem != name {
-            let manifest_contents = Manifest {
-                name: Some(name.into()),
-                ..Manifest::default()
-            };
-            let json = serde_json::to_string_pretty(&manifest_contents).expect("a plain structure");
-            fs::write(manifest, json + "\n")?;
+        // A new file, so that a file made at the same moment isn't replaced.
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                file.write_all(contents.as_bytes())?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
         }
-        return Ok(path);
     }
     unreachable!("the numbers don't end")
 }
