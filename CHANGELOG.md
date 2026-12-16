@@ -11,10 +11,14 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 ## 0.8.0 - 2026-12-16
 
 - Scripts get the text with `\n` as the line ending, and the tab's line ending separately (`input.eol`, `SCRIPTNOTEPAD_EOL`). TypeScript scripts no longer get `input.lines`; an array they return is joined with `\n`.
+- A script that returns the whole text with other line endings no longer changes the line endings of the file; the status bar does that.
+- Command scripts also get the language of the tab in `SCRIPTNOTEPAD_LANGUAGE`.
 - With several selections, a script runs on each, and one undo restores them all.
 - A script's name, shortcut and command are given in comments at its start (`@name`, `@shortcut`, `@command`). JSON files beside the scripts are no longer read.
 - C# scripts are `.cs` files run with `dotnet run`, which needs the .NET 10 SDK. Their compile errors are shown at their lines.
 - Runtime errors of TypeScript scripts show the line of the script.
+- Android and iOS list only TypeScript and JavaScript scripts, because they can't run other programs.
+- The installers are 3 to 4 MB smaller without the C# add-on.
 - Removed: the old ScriptNotepad's C# snippets (`.csx`) and the C# add-on that ran them. `scriptnotepad-import` no longer copies the snippets.
 
 ## 0.7.1 - 2026-12-15
