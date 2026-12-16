@@ -132,8 +132,7 @@ const errors = async () => {
         locale: "fi",
         files: { "a.txt": "{a: 1}" },
         scripts: {
-            "Missing.ps1": "",
-            "Missing.json": JSON.stringify({ name: "Puuttuva", command: ["no-such-program-ScriptNotepad", "{script}"] }),
+            "Missing.ps1": "# @name Puuttuva\n# @command no-such-program-ScriptNotepad {script}\n",
         },
     });
     // An error of the Text commands, thrown in TypeScript.
