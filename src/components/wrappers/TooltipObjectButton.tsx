@@ -45,7 +45,7 @@ type TooltipObjectButtonProps<T> = {
  * @returns A component.
  */
 let TooltipObjectButton = <T,>({
-    className, //
+    className,
     id,
     icon,
     objectData,

@@ -30,13 +30,7 @@ type AppMenuProps = {
  * @param param0 The component props {@link AppMenuProps}.
  * @returns A component.
  */
-let AppMenu = ({
-    items,
-    className, //
-    id,
-    mode = "horizontal",
-    onItemClick,
-}: AppMenuProps) => {
+let AppMenu = ({ items, className, id, mode = "horizontal", onItemClick }: AppMenuProps) => {
     const onClick: MenuProps["onClick"] = React.useCallback(
         (e: MenuInfo) => {
             const key = e.key as MenuKeys;

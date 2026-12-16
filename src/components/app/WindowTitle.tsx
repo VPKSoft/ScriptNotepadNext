@@ -44,7 +44,7 @@ type WindowTitleProps = {
  * @returns A component.
  */
 let WindowTitle = ({
-    className, //
+    className,
     id,
     title,
     maximizeTitle = "Maximize",
