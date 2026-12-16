@@ -4,6 +4,10 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-16
+
+- Every part of the window has an HTML id, so that tests and tools can find it. The ids of the title bar buttons are now `window-title-minimize`, `window-title-maximize` and `window-title-close`.
+
 ## 0.8.0 - 2026-12-16
 
 - Scripts get the text with `\n` as the line ending, and the tab's line ending separately (`input.eol`, `SCRIPTNOTEPAD_EOL`). TypeScript scripts no longer get `input.lines`; an array they return is joined with `\n`.
