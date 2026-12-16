@@ -1,46 +1,49 @@
 // Tests scripts and the Text menu with the real application. Windows only; see app-driver.mjs.
-// The scripts folder has the three default scripts of the old program as the importer writes them.
 // Usage: npm run test-release, then node scripts/test-scripts.mjs [folder for screenshots]
 
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { newFolder, runTests, start, waitFor } from "./app-driver.mjs";
 
 const CTRL = 2;
 const SHIFT = 8;
-const fixtures = path.join(import.meta.dirname, "..", "crates", "scripts", "tests", "fixtures");
 
 const scripts = {
-    // The defaults of the old program, as the importer writes them.
-    "simple-replace.csx": readFileSync(path.join(fixtures, "simple-replace.csx")),
-    "simple-replace.json": { name: "Simple replace script", language: "csharp", input: "lines" },
-    "simple-line-ending-change.csx": readFileSync(path.join(fixtures, "simple-line-ending-change.csx")),
-    "simple-line-ending-change.json": { name: "Simple line ending change script", language: "csharp", input: "text" },
-    "simple-xml-manipulation.csx": readFileSync(path.join(fixtures, "simple-xml-manipulation.csx")),
-    "simple-xml-manipulation.json": { name: "Simple XML manipulation script", language: "csharp", input: "text" },
-    "Broken.csx": "public class ManipulateText { public static string Evaluate(string t) => t.ToUpperX(); }\n",
-    "Forever.csx": "public class ManipulateText { public static string Evaluate(string t) { while (true) {} } }\n",
     "Upper.ts":
+        "// @name Upper case\n// @shortcut Ctrl+Shift+U\n" +
         "export default function run(input: ScriptInput): string {\n" +
-        "    return input.lines.map(line => line.toUpperCase()).join('') + (input.selected ? '' : '!');\n}\n",
-    "Upper.json": { name: "Upper case", shortcut: "Ctrl+Shift+U" },
+        "    // The text has \\n line endings whatever the file has.\n" +
+        '    const tail = input.selected ? "" : input.eol === "\\r\\n" ? "!" : "?";\n' +
+        '    return (input.text.includes("\\r") ? "CR" : input.text.toUpperCase()) + tail;\n}\n',
+    "Lines.ts":
+        "// @name Number lines\n" +
+        "export default function run(input: ScriptInput): string[] {\n" +
+        "    return input.text.split('\\n').map((line, index) => `${index + 1} ${line}`);\n}\n",
+    "Broken.ts": "export default function run(input: ScriptInput): string {\n    return input.text.toUpperCase() +;\n}\n",
+    "Thrower.ts":
+        "type Unused = { a: number };\n\n" +
+        "export default function run(input: ScriptInput): string {\n" +
+        "    const length: number = input.text.length;\n" +
+        '    throw new Error("broke at " + length);\n}\n',
     "Endless.ts": "export default function run(input: ScriptInput): string {\n    for (;;) {}\n}\n",
     "Network.ts":
         "export default function run(input: ScriptInput): string {\n    return String(typeof fetch) + String(typeof XMLHttpRequest);\n}\n",
     "Shout.ps1":
+        "# @name Shout\n" +
         "[Console]::InputEncoding = [Text.Encoding]::UTF8\n" +
         "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n" +
-        "[Console]::Out.Write([Console]::In.ReadToEnd().ToUpperInvariant() + '?')\n",
+        "$text = [Console]::In.ReadToEnd()\n" +
+        "if ($text.Contains(\"`r\")) { $text = 'CR' }\n" +
+        "[Console]::Out.Write($text.ToUpperInvariant() + $env:SCRIPTNOTEPAD_EOL)\n",
+    "Sleep.ps1": "Start-Sleep 60\n",
 };
 
 const prepare = files => {
     const folder = newFolder();
     mkdirSync(path.join(folder, "scripts"));
     for (const [name, contents] of Object.entries(scripts)) {
-        const data = Buffer.isBuffer(contents) || typeof contents === "string" ? contents : JSON.stringify(contents);
-        writeFileSync(path.join(folder, "scripts", name), data);
+        writeFileSync(path.join(folder, "scripts", name), contents);
     }
     const directory = path.join(folder, "files");
     mkdirSync(directory);
@@ -68,62 +71,44 @@ const open = async (folder, args) => {
     });
 };
 
-const defaultScripts = async screenshots => {
-    const { folder, file } = prepare({ "a.txt": "value1 x\r\nvalue1 y\r\n", "b.xml": '<a><b x="1"/></a>' });
+const scriptsRun = async () => {
+    const { folder, file } = prepare({ "a.txt": "first\r\nsecond\r\nfirst\r\n" });
     const app = await open(folder, [file("a.txt")]);
     assert.equal(await app.eol(), "CRLF");
 
-    // The old line scripts get the lines with their endings.
-    await app.script("Simple replace script");
-    await app.textIs("value2 x\nvalue2 y\n");
+    // A script gets all of the text with \n line endings, and the line ending of the file separately.
+    await app.script("Upper case");
+    await app.textIs("FIRST\nSECOND\nFIRST\n!");
     // One step to undo.
     await app.key("z", 90, CTRL);
-    await app.textIs("value1 x\nvalue1 y\n");
-    await app.key("y", 89, CTRL);
-    await app.textIs("value2 x\nvalue2 y\n");
+    await app.textIs("first\nsecond\nfirst\n");
+    assert.equal(await app.eol(), "CRLF");
 
-    // The text has the line endings of the file, and a script that changes them changes the file's.
-    await app.script("Simple line ending change script");
-    await waitFor("LF", async () => (await app.eol()) === "LF");
-
-    await app.answerDialog("open", [file("b.xml")]);
-    await app.key("o", 79, CTRL);
-    await waitFor("b.xml", async () => (await app.activeTab()) === "b.xml");
-    await app.script("Simple XML manipulation script");
-    await app.textIs('<a>\n  <b x="1" />\n</a>');
-    if (screenshots !== undefined) {
-        await app.screenshot(path.join(screenshots, "scripts-xml.png"));
-    }
-    // A failure leaves the text as it was.
-    await app.key("a", 65, CTRL);
-    await app.type("not xml");
-    await app.script("Simple XML manipulation script");
-    await app.notified("Simple XML manipulation script failed");
-    await app.notified("Line 17:");
-    await app.textIs("not xml");
-    app.close();
-    await app.exited;
-};
-
-const otherScripts = async () => {
-    const { folder, file } = prepare({ "a.txt": "first\nsecond\n" });
-    const app = await open(folder, [file("a.txt")]);
-
-    // TypeScript gets the lines, and runs on the selection only.
-    await app.script("Upper case");
-    await app.textIs("FIRST\nSECOND\n!");
-    await app.key("z", 90, CTRL);
+    // The shortcut in the script's header, on the selection only.
     await app.key("Home", 36, CTRL);
     await app.key("End", 35, SHIFT);
-    // The shortcut of the script's JSON file.
     await app.key("U", 85, CTRL | SHIFT);
-    await app.textIs("FIRST\nsecond\n");
-
-    // A command gets the text on its standard input.
+    await app.textIs("FIRST\nsecond\nfirst\n");
     await app.key("z", 90, CTRL);
-    await app.key("a", 65, CTRL);
+
+    // With several selections, the script runs for each, and one undo restores them all.
+    await app.key("Home", 36, CTRL);
+    await app.key("End", 35, SHIFT);
+    await app.key("d", 68, CTRL);
+    await app.script("Upper case");
+    await app.textIs("FIRST\nsecond\nFIRST\n");
+    await app.key("z", 90, CTRL);
+    await app.textIs("first\nsecond\nfirst\n");
+
+    // An array of lines is joined with \n.
+    await app.key("Home", 36, CTRL);
+    await app.script("Number lines");
+    await app.textIs("1 first\n2 second\n3 first\n4 ");
+    await app.key("z", 90, CTRL);
+
+    // A command gets the text on its standard input and the line ending in an environment variable.
     await app.script("Shout");
-    await app.textIs("FIRST\nSECOND\n?");
+    await app.textIs("FIRST\nSECOND\nFIRST\ncrlf");
 
     // TypeScript scripts can't use the network.
     await app.key("a", 65, CTRL);
@@ -140,36 +125,40 @@ const errorsAndStopping = async screenshots => {
     // A compile error can be shown in the script.
     await app.script("Broken");
     await app.notified("The script Broken has errors");
-    await app.notified("Line 1, column 76:");
+    await app.notified("Line 2, column 38:");
     if (screenshots !== undefined) {
         await app.screenshot(path.join(screenshots, "scripts-error.png"));
     }
     await app.button("Show");
-    await waitFor("the script's tab", async () => (await app.activeTab()) === "Broken.csx");
+    await waitFor("the script's tab", async () => (await app.activeTab()) === "Broken.ts");
     await waitFor("the error mark", () => app.evaluate(`document.querySelector(".editor .squiggly-error") !== null`));
-    // The changes in the script's tab are used before they are saved.
-    await app.key("ArrowRight", 39, CTRL | SHIFT);
-    await app.type("ToLower");
+    // The changes in the script's tab are used before they are saved: the cursor is at the error, after the "+".
+    await app.key("Backspace", 8);
     await waitFor("no error mark", () => app.evaluate(`document.querySelector(".editor .squiggly-error") === null`));
     await app.clickTab(0);
     await waitFor("a.txt", async () => (await app.activeTab()) === "a.txt");
     await app.script("Broken");
-    await app.textIs("some text");
-    assert.equal(readFileSync(path.join(folder, "scripts", "Broken.csx"), "utf8"), scripts["Broken.csx"]);
+    await app.textIs("SOME TEXT");
+    assert.equal(readFileSync(path.join(folder, "scripts", "Broken.ts"), "utf8"), scripts["Broken.ts"]);
+
+    // A runtime error tells the line of the TypeScript, not of the compiled JavaScript.
+    await app.script("Thrower");
+    await app.notified("Thrower failed");
+    await app.notified("Line 5:");
+    await app.textIs("SOME TEXT");
 
     // A script that doesn't end can be stopped, and the next one works.
-    await app.script("Forever");
-    await app.notified("Running Forever");
+    await app.script("Sleep");
+    await app.notified("Running Sleep");
     await app.button("Stop");
-    await app.notificationGone("Running Forever");
-    await app.textIs("some text");
+    await app.notificationGone("Running Sleep");
+    await app.textIs("SOME TEXT");
     await app.script("Endless");
     await app.notified("Running Endless");
     await app.button("Stop");
     await app.notificationGone("Running Endless");
-    await app.script("Simple replace script");
-    await sleep(500);
-    await app.textIs("some text");
+    await app.script("Number lines");
+    await app.textIs("1 SOME TEXT");
     app.close();
     await app.exited;
 };
@@ -207,4 +196,4 @@ const textMenu = async () => {
     await app.exited;
 };
 
-await runTests({ defaultScripts, otherScripts, errorsAndStopping, textMenu });
+await runTests({ scriptsRun, errorsAndStopping, textMenu });

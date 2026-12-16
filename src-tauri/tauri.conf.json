@@ -4,7 +4,7 @@
   "identifier": "net.vpksoft.scriptnotepadnext",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build && npm run build-csharp-host && npm run build-importer",
+    "beforeBuildCommand": "npm run build && npm run build-importer",
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420"
   },
@@ -55,10 +55,7 @@
     "licenseFile": "../LICENSE",
     "category": "DeveloperTool",
     "shortDescription": "A tabbed text editor that keeps everything without saving",
-    "longDescription": "ScriptNotepad Next is a light tabbed text editor. Tabs are kept as you type, so nothing needs saving and nothing is lost. It finds and replaces in tabs and folders, compares texts, keeps the encoding of each file, and changes text with scripts in C#, TypeScript and other languages.",
-    "resources": {
-      "../target/csharp-host/": "csharp-host/"
-    },
+    "longDescription": "ScriptNotepad Next is a light tabbed text editor. Tabs are kept as you type, so nothing needs saving and nothing is lost. It finds and replaces in tabs and folders, compares texts, keeps the encoding of each file, and changes text with scripts in TypeScript, C# and other languages.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

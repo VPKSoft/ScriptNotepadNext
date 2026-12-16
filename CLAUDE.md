@@ -11,7 +11,7 @@ Read [AGENTS.md](AGENTS.md): every change to `master` goes through a pull reques
 - `npm run tauri dev`: run the app (starts Vite on port 1420 itself). Stop it by closing the window or with Ctrl+C; killing the Tauri CLI process orphans Vite and the next start fails with "Found another Vite dev process for this project". `npm run stop-dev` cleans that up.
 - `npm run build`: type check (`tsc`) and build the frontend into `dist/`. `npx tsc --noEmit` only type checks.
 - `npm run lint` / `npm run lint-fix`: Biome lint, format and import sorting.
-- `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles: the C# host and, on Windows, `scriptnotepad-import` (`scripts/build-importer.mjs`, added by `src-tauri/tauri.windows.conf.json`) go with the program. `npx tauri bundle` only rebundles.
+- `npm run test-release`: release build without installers (no signing key needed). `npm run release` also bundles: on Windows, `scriptnotepad-import` (`scripts/build-importer.mjs`, added by `src-tauri/tauri.windows.conf.json`) go with the program. `npx tauri bundle` only rebundles.
 - Update signing: CI builds with `--config src-tauri/tauri.signed.conf.json` (`createUpdaterArtifacts`), which needs `TAURI_SIGNING_PRIVATE_KEY`; local builds don't sign. `node scripts/verify-signatures.mjs [folder [public key file]]` checks the signatures against `plugins.updater.pubkey`. Never read, print or commit the private key or its password.
 - Releases: merging a pull request that changes the version runs `.github/workflows/version-tag.yml`, which tags the merge commit `v1.2.3` and starts the release workflow on the tag with `gh workflow run` (a tag pushed with the workflow token starts no workflows). Pushing a tag yourself also runs the release workflow, whose publish job makes a draft GitHub release with `scripts/release.mjs` (installers with the spaces of their names as dots, `latest.json`, the notes of the version in CHANGELOG.md). The program reads `latest.json` of the latest published release (`plugins.updater.endpoints`); drafts and pre-releases aren't seen.
 - `node scripts/test-installer.mjs --yes-change-this-system`: installs and removes the installers. Only for CI machines, never on the user's PC.
@@ -21,7 +21,6 @@ Read [AGENTS.md](AGENTS.md): every change to `master` goes through a pull reques
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
 - `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, `node scripts/test-marks.mjs` for marks, `node scripts/test-finnish.mjs` for the user interface in Finnish (the `browser` option of `start` sets the language of the system), and `node scripts/test-updates.mjs` for updates (a local server through `SCRIPTNOTEPAD_UPDATE_URL`, which only accepts addresses on this computer; the update is signed with a throwaway key, so it must be refused). All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
-- `npm run build-csharp-host`: builds the C# script host into `target/csharp-host` (needs the .NET 10 SDK). `tauri build` runs it; `cargo test` skips the C# tests if it hasn't been built.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - `npm run version-check`: checks that every copy of the version is the same. `npm run new-version -- <major|minor|patch|premajor|preminor|prepatch|prerelease|1.2.3> [id]` changes it and moves the Unreleased part of `CHANGELOG.md` under it; it doesn't commit or tag.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
@@ -60,14 +59,14 @@ The user never has to save: everything typed is on disk within about four second
 
 ### Scripts
 
-A script gets the selected text, or all of the text of the active tab, with the line endings of the file, and returns the new text. `Workspace.scriptTarget` and `Workspace.applyScript` are the only way in and out: the result is one undoable edit, and it is dropped if the text changed while the script ran.
+A script gets each selection, or all of the text of the active tab, with `\n` as the line ending, and returns the new text; the tab's line ending is given separately. `Workspace.scriptTarget` and `Workspace.applyScript` are the only way in and out: the results of all selections are one undoable edit, and they are dropped if the text changed while the script ran. The old ScriptNotepad's C# snippets aren't supported.
 
-- `crates/scripts` (no Tauri dependency) lists the scripts in `<data>/scripts`, creates new ones from `crates/scripts/templates`, and runs C# and command scripts. A JSON file beside a script may give `name`, `shortcut`, `command` and `input` ("text" or "lines"; the importer writes it).
-- C# scripts run in `csharp-host/`, a .NET 10 console program with Roslyn. It keeps the old entry points `ManipulateText.Evaluate(string)` and `ManipulateLineLines.Evaluate(List<string>)` and the old references, so the old scripts run unchanged. The protocol is one JSON object per line on stdin and stdout (see `Program.cs`). `CsharpHost` starts it on the first C# script, kills it on a timeout or Stop, and stops it after 5 idle minutes.
-- The host is found through `SCRIPTNOTEPAD_CSHARP_HOST`, the installed resources (`bundle.resources` in `tauri.conf.json`), or `csharp-host` next to or above the executable. `build.rs` creates an empty `target/csharp-host`, so the app builds without .NET.
-- Command scripts get the text on stdin and give the result on stdout; a non-zero exit code is an error. Changes in a script's open tab are used before they are saved (C# gets the code, commands run a copy).
-- TypeScript scripts run in the window: `src/scripts/TypeScriptRunner.ts` compiles them with Monaco's TypeScript worker and runs them in a Blob worker without network APIs. The CSP forbids `eval`, so the compiled code is part of the worker's source.
+- `crates/scripts` (no Tauri dependency) lists the scripts in `<data>/scripts`, creates new ones from `crates/scripts/templates`, and runs command scripts. Comment lines at the start of a script may give `@name`, `@shortcut` and `@command` (`parse_header`); no other file describes a script.
+- Command scripts get the text on stdin, with `SCRIPTNOTEPAD_EOL`, `SCRIPTNOTEPAD_FILE` and `SCRIPTNOTEPAD_LANGUAGE`, and give the result on stdout; a non-zero exit code is an error. `default_command` picks the program by the extension. Changes in a script's open tab are used before they are saved, by running a copy. Errors in the form `file(line,column): error` (.NET) become compile errors at their lines.
+- C# scripts are .NET 10 file-based apps (`.cs`, run with `dotnet run`), so there is no C# code of our own. Mobile systems can't run programs, so `scripts_list` leaves command scripts out there (`cfg!(desktop)`).
+- TypeScript scripts run in the window: `src/scripts/TypeScriptRunner.ts` compiles them with Monaco's TypeScript worker and runs them in a Blob worker without network APIs, once for each selection. The CSP forbids `eval`, so the compiled code is part of the worker's source. Runtime errors are mapped to the script's lines with the source map (`src/scripts/SourceMap.ts`, tested in `tests/SourceMap.test.ts`).
 - The Text menu's commands are pure functions in `src/scripts/TextCommands.ts`, tested in `tests/TextCommands.test.ts`. `src/components/scripts/UseScripts.tsx` runs both kinds and shows the errors.
+- `crates/scripts/tests/scripts.rs` runs a C# script if the .NET 10 SDK is installed; `scripts/test-scripts.mjs` tests scripts in the application.
 
 ### Marks
 
@@ -94,7 +93,7 @@ View → Compare and the tab menu compare the active tab with the tab beside it,
 
 The program has one [semantic version](https://semver.org), written by hand only through `scripts/version.mjs` (logic in `scripts/semver.mjs`, tested in `tests/Version.test.ts`).
 
-- `package.json` has it. `tauri.conf.json` reads it from there (`"version": "../package.json"`), the Rust crates inherit `[workspace.package] version` from `Cargo.toml`, and the script copies it to `package-lock.json`, `Cargo.lock` and the C# host's `<Version>`.
+- `package.json` has it. `tauri.conf.json` reads it from there (`"version": "../package.json"`), the Rust crates inherit `[workspace.package] version` from `Cargo.toml`, and the script copies it to `package-lock.json` and `Cargo.lock`.
 - The MSI installer accepts only numbers, at most 255.255.65535, so a pre-release also sets `bundle.windows.wix.version` to its numbers. An MSI pre-release can't be upgraded to the release with the same numbers; NSIS can.
 - A tag is `v` and the version, e.g. `v1.0.0-rc.1`. The release workflow checks it.
 - Add user-visible changes under "Unreleased" in `CHANGELOG.md`.

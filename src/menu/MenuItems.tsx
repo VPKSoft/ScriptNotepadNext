@@ -49,6 +49,7 @@ import {
     faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { type } from "@tauri-apps/plugin-os";
 import * as React from "react";
 import { MARK_COLORS, MARK_STYLES, type MarkStyle } from "../editor/Marks";
 import type { LocalizeFunction } from "../localization/Localization";
@@ -56,6 +57,9 @@ import type { Script } from "../scripts/ScriptBackend";
 import type { TextCommand } from "../scripts/TextCommands";
 import type { Settings } from "../utilities/app/Settings";
 import type { MenuItems } from "./AppMenu";
+
+/** Mobile systems can only run TypeScript and JavaScript scripts. */
+const programs = type() !== "ios" && type() !== "android";
 
 const textItem = (localize: LocalizeFunction | undefined, command: TextCommand, label: string) => ({
     key: `text:${command}` as const,
@@ -367,10 +371,19 @@ export const appMenuItems = (
                 label: localize?.("newScript") ?? "New script",
                 icon: <FontAwesomeIcon icon={faPlus as IconProp} />,
                 children: [
-                    { key: "newCsharpTextScriptMenu", label: localize?.("newCsharpTextScript") ?? "C#, whole text" },
-                    { key: "newCsharpLinesScriptMenu", label: localize?.("newCsharpLinesScript") ?? "C#, lines" },
                     { key: "newTypeScriptScriptMenu", label: "TypeScript" },
-                    { key: "newCommandScriptMenu", label: localize?.("newCommandScript") ?? "Command" },
+                    ...(programs
+                        ? [
+                              {
+                                  key: "newCsharpScriptMenu" as const,
+                                  label: localize?.("newCsharpScript") ?? "C# (.NET 10)",
+                              },
+                              {
+                                  key: "newCommandScriptMenu" as const,
+                                  label: localize?.("newCommandScript") ?? "Command",
+                              },
+                          ]
+                        : []),
                 ],
             },
             {
@@ -487,8 +500,7 @@ export type MenuKeys =
     | "insertDateTimeMenu"
     | "scriptsMenu"
     | "newScriptMenu"
-    | "newCsharpTextScriptMenu"
-    | "newCsharpLinesScriptMenu"
+    | "newCsharpScriptMenu"
     | "newTypeScriptScriptMenu"
     | "newCommandScriptMenu"
     | "openScriptsFolderMenu"

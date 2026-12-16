@@ -1,21 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onlyEol, splitLines, withEol } from "../src/scripts/Text.ts";
+import { withEol } from "../src/scripts/Text.ts";
 import { type CommandOptions, runTextCommand, type TextCommand } from "../src/scripts/TextCommands.ts";
 
 const options: CommandOptions = { eol: "lf", indent: "  ", width: 10 };
 const run = (command: TextCommand, text: string, change: Partial<CommandOptions> = {}) =>
     runTextCommand(command, text, { ...options, ...change });
 
-test("lines keep their endings like in the old program", () => {
-    assert.deepEqual(splitLines("a\r\nb\nc"), ["a\r\n", "b\n", "c"]);
-    assert.deepEqual(splitLines("a\n"), ["a\n", ""]);
-    assert.deepEqual(splitLines(""), [""]);
-    assert.deepEqual(splitLines("a\rb"), ["a\r", "b"]);
-    assert.equal(onlyEol("a\r\nb\r\n"), "crlf");
-    assert.equal(onlyEol("a\nb"), "lf");
-    assert.equal(onlyEol("a\r\nb\n"), undefined);
-    assert.equal(onlyEol("ab"), undefined);
+test("line endings are made the same", () => {
     assert.equal(withEol("a\nb\r\nc\r", "crlf"), "a\r\nb\r\nc\r\n");
 });
 

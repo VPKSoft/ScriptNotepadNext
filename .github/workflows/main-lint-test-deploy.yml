@@ -45,7 +45,7 @@ jobs:
         with:
           workspaces: '. -> target'
 
-      - name: .NET setup (for the C# script host)
+      - name: .NET setup (for testing C# scripts)
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x

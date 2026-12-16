@@ -7,14 +7,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{Failure, FailureKind};
+use crate::{Failure, FailureKind, ScriptError};
 
 const POLL: Duration = Duration::from_millis(20);
 /// The most of the error output shown to the user.
 const ERROR_LENGTH: usize = 4000;
 
 /// A command without a console window, which would flash on Windows.
-pub(crate) fn command(program: &str) -> Command {
+fn command(program: &str) -> Command {
     #[allow(unused_mut)]
     let mut command = Command::new(program);
     #[cfg(windows)]
@@ -27,7 +27,7 @@ pub(crate) fn command(program: &str) -> Command {
 }
 
 /// Waits until the process ends, it is cancelled, or the time runs out. Kills it in the last two cases.
-pub(crate) fn wait(
+fn wait(
     child: &mut Child,
     timeout: Duration,
     cancel: &AtomicBool,
@@ -63,17 +63,69 @@ pub(crate) fn wait(
     }
 }
 
+/// The tab whose text a command script changes; the script gets these in environment variables.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Tab<'a> {
+    /// The path of the tab's file, if it has one.
+    pub file: Option<&'a str>,
+    /// The tab's line ending: "lf", "crlf" or "cr".
+    pub eol: &'a str,
+    /// The language of the tab in the editor, for example "plaintext".
+    pub language: &'a str,
+}
+
 /// Replaces `{script}` and `{file}` in the arguments.
 fn expand(part: &str, script: &Path, file: Option<&str>) -> String {
     part.replace("{script}", &script.to_string_lossy())
         .replace("{file}", file.unwrap_or(""))
 }
 
+/// The errors of a script in the form `path(line,column): error message` that .NET and MSBuild use,
+/// without repeats.
+fn compile_errors(output: &str, script: &Path) -> Vec<ScriptError> {
+    let Some(name) = script.file_name().map(|name| name.to_string_lossy()) else {
+        return Vec::new();
+    };
+    let mut errors: Vec<ScriptError> = Vec::new();
+    for line in output.lines() {
+        let Some(at) = line.find(&format!("{name}(")) else {
+            continue;
+        };
+        let rest = &line[at + name.len() + 1..];
+        let Some((position, message)) = rest.split_once("): ") else {
+            continue;
+        };
+        let Some((row, column)) = position.split_once(',') else {
+            continue;
+        };
+        let (Ok(row), Ok(column)) = (row.trim().parse(), column.trim().parse()) else {
+            continue;
+        };
+        let Some(message) = message.strip_prefix("error ") else {
+            continue;
+        };
+        // The project of the script that .NET adds to the end of the line.
+        let message = match message.rfind(" [") {
+            Some(end) if message.ends_with(']') => &message[..end],
+            _ => message,
+        };
+        let error = ScriptError {
+            line: row,
+            column,
+            message: message.trim().to_string(),
+        };
+        if !errors.contains(&error) {
+            errors.push(error);
+        }
+    }
+    errors
+}
+
 /// Runs a command script: the text goes to its standard input, and its standard output is the result.
 pub fn run_command(
     parts: &[String],
     script: &Path,
-    file: Option<&str>,
+    tab: &Tab,
     text: &str,
     timeout: Duration,
     cancel: &AtomicBool,
@@ -84,11 +136,13 @@ pub fn run_command(
                 .translated("scriptNoCommand", []),
         );
     };
-    let program = expand(program, script, file);
+    let program = expand(program, script, tab.file);
     let mut command = command(&program);
     command
-        .args(arguments.iter().map(|part| expand(part, script, file)))
-        .env("SCRIPTNOTEPAD_FILE", file.unwrap_or(""))
+        .args(arguments.iter().map(|part| expand(part, script, tab.file)))
+        .env("SCRIPTNOTEPAD_FILE", tab.file.unwrap_or(""))
+        .env("SCRIPTNOTEPAD_EOL", tab.eol)
+        .env("SCRIPTNOTEPAD_LANGUAGE", tab.language)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -99,7 +153,7 @@ pub fn run_command(
         if error.kind() == std::io::ErrorKind::NotFound {
             Failure::new(
                 FailureKind::Start,
-                format!("The program {program} wasn't found. Install it, or change the command in the script's JSON file."),
+                format!("The program {program} wasn't found. Install it, or change the @command line of the script."),
             )
             .translated("programNotFound", [("program", program.clone())])
         } else {
@@ -132,8 +186,22 @@ pub fn run_command(
     let output = reader.join().unwrap_or_default();
     let errors = errors.join().unwrap_or_default();
     if !status.success() {
+        // Some programs, such as `dotnet run`, write their errors to the standard output.
         let errors = String::from_utf8_lossy(&errors);
-        let errors: String = errors.trim().chars().take(ERROR_LENGTH).collect();
+        let output = String::from_utf8_lossy(&output);
+        let compiled = compile_errors(&format!("{errors}\n{output}"), script);
+        if let Some(first) = compiled.first() {
+            return Err(Failure {
+                errors: compiled.clone(),
+                ..Failure::new(FailureKind::Compile, first.message.clone())
+            });
+        }
+        let errors = [errors.trim(), output.trim()]
+            .into_iter()
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let errors: String = errors.chars().take(ERROR_LENGTH).collect();
         let code = status
             .code()
             .map_or_else(|| "a signal".into(), |code| code.to_string());
@@ -158,4 +226,28 @@ pub fn run_command(
             "The output of the script isn't UTF-8, so the text wasn't changed",
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dotnet_errors_are_read() {
+        let output =
+            "C:\\s\\Sort.cs(3,9): error CS1525: Invalid expression term ';' [C:\\t\\Sort.csproj]\n\
+            C:\\s\\Sort.cs(3,9): error CS1525: Invalid expression term ';' [C:\\t\\Sort.csproj]\n\
+            C:\\s\\Sort.cs(4,1): warning CS0168: unused\n\
+            Other.cs(1,1): error CS1: not this one\n\
+            The build failed. Fix the build errors and run again.";
+        let errors = compile_errors(output, Path::new("/x/Sort.cs"));
+        assert_eq!(
+            errors,
+            [ScriptError {
+                line: 3,
+                column: 9,
+                message: "CS1525: Invalid expression term ';'".into()
+            }]
+        );
+    }
 }

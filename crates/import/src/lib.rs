@@ -1,5 +1,6 @@
 //! Imports the data of the old ScriptNotepad: the sessions with their tabs and closed tabs, the
-//! recent files, the search history, the code snippets and some settings.
+//! recent files, the search history and some settings. The C# code snippets aren't imported,
+//! because the new program runs other kinds of scripts; the report counts them.
 //!
 //! The old database is opened read-only and never changed. Everything is written through
 //! `notepad_storage`, which refuses while the new program is running.
@@ -106,8 +107,8 @@ struct OldData {
     folders: Vec<String>,
     filters: Vec<String>,
     other_texts: usize,
-    /// Name, contents, and whether the script handles lines.
-    snippets: Vec<(String, String, bool)>,
+    /// The number of C# code snippets, which aren't imported.
+    snippets: i64,
     plugins: i64,
 }
 
@@ -217,20 +218,9 @@ fn read_database(path: &Path) -> Result<OldData> {
         }
     }
 
-    let mut statement = query(
-        "SELECT ScriptName, ScriptContents, ScriptTextManipulationType FROM CodeSnippets ORDER BY Id",
-    )?;
-    let rows = statement.query_map([], |row| {
-        let contents: Option<String> = row.get(1)?;
-        Ok((
-            row.get(0)?,
-            contents.unwrap_or_default(),
-            row.get::<_, i64>(2)? == 1,
-        ))
+    let snippets = connection.query_row("SELECT COUNT(*) FROM CodeSnippets", [], |row| {
+        row.get::<_, i64>(0)
     });
-    let snippets = rows
-        .map_err(|e| error(&e))?
-        .collect::<rusqlite::Result<_>>();
     let snippets = snippets.map_err(|e| error(&e))?;
 
     let plugins = connection.query_row("SELECT COUNT(*) FROM Plugins", [], |row| {
@@ -516,70 +506,6 @@ fn merge_history(existing: Option<Value>, old: &OldData) -> (Value, usize) {
     (Value::Object(history), added)
 }
 
-/// A file name that works on every system.
-fn file_name(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let cleaned = cleaned.trim().trim_end_matches('.').to_string();
-    if cleaned.is_empty() {
-        "snippet".into()
-    } else {
-        cleaned
-    }
-}
-
-fn write_snippets(
-    folder: &Path,
-    snippets: &[(String, String, bool)],
-    report: &mut Report,
-) -> Result<()> {
-    fs::create_dir_all(folder).map_err(|e| describe(folder)(&e))?;
-    for (name, contents, lines) in snippets {
-        let base = file_name(name);
-        let mut number = 1;
-        let path = loop {
-            let stem = if number == 1 {
-                base.clone()
-            } else {
-                format!("{base} ({number})")
-            };
-            let path = folder.join(format!("{stem}.csx"));
-            match fs::read_to_string(&path) {
-                // The same script was imported earlier.
-                Ok(existing) if existing == *contents => break None,
-                Ok(_) => number += 1,
-                Err(_) => break Some(path),
-            }
-        };
-        let Some(path) = path else { continue };
-        let manifest = json!({
-            "name": name,
-            "language": "csharp",
-            "input": if *lines { "lines" } else { "text" },
-        });
-        let manifest_path = path.with_extension("json");
-        let write = |path: &Path, bytes: &[u8]| {
-            notepad_storage::write_atomic(path, bytes).map_err(|e| describe(path)(&e))
-        };
-        write(&path, contents.as_bytes())?;
-        write(&manifest_path, format!("{manifest:#}\n").as_bytes())?;
-    }
-    report.lines.push(format!(
-        "{} code snippets in {}",
-        snippets.len(),
-        folder.display()
-    ));
-    Ok(())
-}
-
 // ----- Settings -----
 
 /// The settings of the old program that the new one has, as changes to its settings file.
@@ -765,6 +691,13 @@ pub fn run(options: &Options) -> Result<Report> {
             old.other_texts
         ));
     }
+    if old.snippets > 0 {
+        report.not_imported.push(format!(
+            "{} C# code snippets, because the new program runs TypeScript and other kinds of scripts; \
+             they are still in the old program",
+            old.snippets
+        ));
+    }
     if old.plugins > 0 {
         report.not_imported.push(format!(
             "{} plugins, because the new program has none",
@@ -776,9 +709,6 @@ pub fn run(options: &Options) -> Result<Report> {
         .push("folding and the zoom of each tab".into());
 
     let Some(mut store) = store else {
-        report
-            .lines
-            .push(format!("{} code snippets", old.snippets.len()));
         report
             .lines
             .push("Nothing was written, because this was a dry run.".into());
@@ -796,7 +726,6 @@ pub fn run(options: &Options) -> Result<Report> {
     let bytes = history.to_string();
     notepad_storage::write_atomic(&history_path, bytes.as_bytes())
         .map_err(|e| describe(&history_path)(&e))?;
-    write_snippets(&options.data.join("scripts"), &old.snippets, &mut report)?;
     write_settings(&options.config, settings)?;
     let done = json!({ "from": database, "at": Local::now().to_rfc3339() });
     notepad_storage::write_atomic(&marker, format!("{done:#}\n").as_bytes())
@@ -839,6 +768,5 @@ mod tests {
         assert_eq!(time("0001-01-01 00:00:00"), None);
         assert!(time("2026-05-29 14:12:55.2500193").is_some());
         assert!(time("2024-05-09T18:34:54").is_some());
-        assert_eq!(file_name(r#"a/b: "c"."#), "a_b_ _c_");
     }
 }

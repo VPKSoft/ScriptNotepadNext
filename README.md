@@ -15,11 +15,9 @@ A cross-platform tabbed text editor that never asks to save
 
 | System | Installers |
 | --- | --- |
-| Windows | `*-setup.exe` (NSIS) installs for the current user without administrator rights. The MSI packages, in English and Finnish, install for every user of the machine. Both include the C# add-on and `scriptnotepad-import`, and install WebView2 if it is missing. |
+| Windows | `*-setup.exe` (NSIS) installs for the current user without administrator rights. The MSI packages, in English and Finnish, install for every user of the machine. Both include `scriptnotepad-import`, and install WebView2 if it is missing. |
 | Linux | `.deb`, `.rpm` and `.AppImage`. They need WebKitGTK 4.1. |
 | macOS | `.dmg`, for macOS 10.15 or later. |
-
-The C# add-on is in every installer, but C# scripts need .NET 10 to be installed.
 
 On Windows, both installers add "Edit with ScriptNotepad Next" to the right-click menu of files (on Windows 11, under "Show more options"). The NSIS installer has a checkbox for it on its last page. Silent installs use `/CONTEXTMENU=0` or `/CONTEXTMENU=1`, and the MSI packages use `CONTEXTMENU=0` or `CONTEXTMENU=1` (`msiexec /i <package> CONTEXTMENU=0`). Without them, updates and later installations keep the earlier choice. Other systems don't have this.
 
@@ -33,13 +31,20 @@ The installers themselves aren't signed with a code-signing certificate yet, so 
 
 ## Scripts
 
-The Scripts menu runs the scripts in the `scripts` folder of the data folder on the selected text, or on the whole tab. Undo restores the text.
+The Scripts menu runs the scripts in the `scripts` folder of the data folder on each selection, or on the whole tab. A script gets the text with `\n` as the line ending and returns the new text. Undo restores the text of all selections at once.
 
-- C# scripts (`.csx`) are written as in ScriptNotepad and need the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Building their host needs the .NET 10 SDK: `npm run build-csharp-host`.
-- TypeScript scripts (`.ts`) export a function that gets the text and returns the new text. They can't use files or the network.
-- Other scripts, such as `.ps1`, `.py` or `.sh`, get the text on their standard input and write the result to their standard output.
+- TypeScript and JavaScript scripts (`.ts`, `.js`) export a function that gets `{ text, eol, selected, fileName, languageId }` and returns a string, or an array of lines that are joined with `\n`. They can't use files or the network, and they work on every system.
+- Other scripts, such as `.ps1`, `.py`, `.sh` or `.cs`, get the text on their standard input and write the result to their standard output. `SCRIPTNOTEPAD_EOL` (`lf`, `crlf` or `cr`), `SCRIPTNOTEPAD_FILE` and `SCRIPTNOTEPAD_LANGUAGE` tell about the tab. C# scripts are .NET file-based apps run with `dotnet run`, so they need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0); their compile errors are shown at their lines. Desktop systems only.
 
-A JSON file with the same name beside a script can give its name in the menu, a shortcut such as `"Ctrl+Shift+1"`, and the command that runs it, such as `["python", "{script}"]`.
+Comments at the start of a script can give its name in the menu, a shortcut, and the command that runs it:
+
+```python
+# @name Sort numbers
+# @shortcut Ctrl+Shift+1
+# @command python {script}
+```
+
+The C# snippets of the old ScriptNotepad don't run in this program.
 
 ## Marks
 
@@ -72,4 +77,4 @@ The program looks for a new version when it starts (Preferences → "Check for u
 
 ## Importing from ScriptNotepad
 
-Close both programs, then run `scriptnotepad-import` (build it with `cargo build --release -p scriptnotepad_import`). It copies the sessions, open and closed tabs, recent files, search history, code snippets and some settings. The old data is only read. `--dry-run` shows what would be imported, and `--help` lists the other options.
+Close both programs, then run `scriptnotepad-import` (build it with `cargo build --release -p scriptnotepad_import`). It copies the sessions, open and closed tabs, recent files, search history and some settings. The old C# code snippets aren't copied. The old data is only read. `--dry-run` shows what would be imported, and `--help` lists the other options.

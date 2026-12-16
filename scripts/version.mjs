@@ -20,8 +20,6 @@ const read = name => readFileSync(file(name), "utf8");
 const write = (name, text) => writeFileSync(file(name), text);
 
 const cargoPattern = /(\[workspace\.package\][^[]*?\nversion = ")([^"]*)(")/;
-const csprojPattern = /(<Version>)([^<]*)(<\/Version>)/;
-const csproj = "csharp-host/ScriptNotepadCSharpHost.csproj";
 
 /** Every copy of the version, by where it is. */
 const copies = () => {
@@ -33,7 +31,6 @@ const copies = () => {
         "package-lock.json": lock.version,
         "package-lock.json (packages)": lock.packages?.[""]?.version,
         "Cargo.toml": cargoPattern.exec(read("Cargo.toml"))?.[2],
-        [csproj]: csprojPattern.exec(read(csproj))?.[2],
         // Tauri reads the version from package.json.
         "src-tauri/tauri.conf.json": tauri.version === "../package.json" ? undefined : tauri.version,
         msi,
@@ -109,7 +106,6 @@ const change = (wanted, id) => {
         }
     });
     write("Cargo.toml", read("Cargo.toml").replace(cargoPattern, `$1${version}$3`));
-    write(csproj, read(csproj).replace(csprojPattern, `$1${version}$3`));
     write("CHANGELOG.md", changelog);
     // Cargo.lock has the versions of the crates of the workspace.
     execFileSync("cargo", ["update", "--workspace", "--offline"], { cwd: root, stdio: "ignore" });

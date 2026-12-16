@@ -383,17 +383,8 @@ fn everything_is_imported() {
     assert_eq!(history["folders"], json!([r"C:\code"]));
     assert_eq!(history["filters"], json!(["*.cs;*.txt"]));
 
-    let scripts = options.data.join("scripts");
-    assert_eq!(
-        fs::read_to_string(scripts.join("Upper_ case_.csx")).unwrap(),
-        "return text;"
-    );
-    let manifest: Value =
-        serde_json::from_slice(&fs::read(scripts.join("Sort.json")).unwrap()).unwrap();
-    assert_eq!(
-        manifest,
-        json!({ "name": "Sort", "language": "csharp", "input": "lines" })
-    );
+    // The old C# snippets aren't imported.
+    assert!(!options.data.join("scripts").exists());
 
     let settings: Value = serde_json::from_slice(&fs::read(&options.config).unwrap()).unwrap();
     assert_eq!(
@@ -422,7 +413,7 @@ fn existing_sessions_are_kept() {
     drop(store);
 
     run(&options).unwrap();
-    // A second import adds the sessions again with other names, and the scripts aren't repeated.
+    // A second import adds the sessions again with other names.
     let report = run(&Options {
         again: true,
         ..make_options(root.path(), &old)
@@ -459,10 +450,6 @@ fn existing_sessions_are_kept() {
     assert_eq!(
         texts(&store),
         [("mine".to_string(), "my own text".to_string())]
-    );
-    assert_eq!(
-        fs::read_dir(options.data.join("scripts")).unwrap().count(),
-        4
     );
 }
 

@@ -1,4 +1,3 @@
-import { open as openUrl } from "@tauri-apps/plugin-shell";
 import { Button, notification } from "antd";
 import * as React from "react";
 import type { ScriptTarget, Workspace } from "../../editor/Workspace";
@@ -10,16 +9,15 @@ import {
     type ScriptTemplate,
     scriptBackend,
 } from "../../scripts/ScriptBackend";
-import { splitLines } from "../../scripts/Text";
+import { eolText } from "../../scripts/Text";
 import { type CommandOptions, runTextCommand, type TextCommand } from "../../scripts/TextCommands";
 import { cancelTypeScript, runTypeScript } from "../../scripts/TypeScriptRunner";
 
-/** The time a TypeScript script may run. C# and command scripts have the same limit in the backend. */
+/** The time a TypeScript script may run. Command scripts have the same limit in the backend. */
 const TIMEOUT = 30_000;
 /** A script that takes longer shows a notification with a button that stops it. */
 const RUNNING_DELAY = 700;
 const RUNNING_KEY = "script-running";
-const DOTNET_DOWNLOAD = "https://dotnet.microsoft.com/download/dotnet/10.0";
 const SHOWN_ERRORS = 5;
 
 type UseScriptsProps = {
@@ -70,19 +68,6 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
             if (kind === "cancelled") {
                 return;
             }
-            if (kind === "noRuntime") {
-                api.error({
-                    title: translate("scriptNoRuntime"),
-                    description: message,
-                    duration: 0,
-                    actions: message.includes(DOTNET_DOWNLOAD) && (
-                        <Button size="small" onClick={() => void openUrl(DOTNET_DOWNLOAD)}>
-                            {translate("downloadDotnet")}
-                        </Button>
-                    ),
-                });
-                return;
-            }
             // The errors are marked in the script's tab, if it is open.
             workspace.current?.markErrors(script.path, errors);
             const where = errors[0] ?? (line === null ? undefined : { line, column: 1 });
@@ -128,7 +113,7 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
         [api, translate, workspace, showScript]
     );
 
-    /** Runs something on the selected text or all of the text, and replaces it with the result. */
+    /** Runs something on each selection or all of the text, and replaces them with the results. */
     const change = React.useCallback(
         async (
             name: string,
@@ -166,7 +151,7 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                 const result = await produce(target);
                 if (result.kind === "failed") {
                     onFailure(result.failure);
-                } else if (!(await current.applyScript(target, result.text))) {
+                } else if (!(await current.applyScript(target, result.texts))) {
                     api.warning({ title: translate("scriptTextChanged", undefined, { name }), duration: 10 });
                 }
             } catch (error) {
@@ -192,18 +177,20 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                 async target => {
                     // The tab of the script may have changes that haven't been saved.
                     const code = await workspace.current?.openText(script.path);
-                    if (script.language !== "typescript") {
-                        return await scriptBackend.run(script.path, code, target.text, target.path);
+                    const texts = target.parts.map(part => part.text);
+                    if (script.language === "command") {
+                        const tab = { file: target.path, eol: target.eol, languageId: target.languageId };
+                        return await scriptBackend.run(script.path, code, texts, tab);
                     }
                     const source = code ?? (await scriptBackend.read(script.path));
-                    const input = {
-                        text: target.text,
-                        lines: splitLines(target.text),
+                    const inputs = texts.map(text => ({
+                        text,
+                        eol: eolText[target.eol],
                         selected: target.selected,
                         fileName: target.path,
                         languageId: target.languageId,
-                    };
-                    return await runTypeScript(source, script.path.toLowerCase().endsWith(".js"), input, TIMEOUT);
+                    }));
+                    return await runTypeScript(source, script.path.toLowerCase().endsWith(".js"), inputs, TIMEOUT);
                 },
                 failure => showFailure(script, failure)
             );
@@ -217,10 +204,11 @@ export const useScripts = ({ workspace, translate }: UseScriptsProps) => {
                 translate(command),
                 async target => {
                     try {
-                        return {
-                            kind: "done",
-                            text: runTextCommand(command, target.text, { ...options, eol: target.eol }),
-                        };
+                        // The texts have "\n" as the line ending; the results get the tab's.
+                        const texts = target.parts.map(part =>
+                            runTextCommand(command, part.text, { ...options, eol: "lf" })
+                        );
+                        return { kind: "done", texts };
                     } catch (error) {
                         const message = errorText(error, translate);
                         return { kind: "failed", failure: { kind: "runtime", message, errors: [], line: null } };

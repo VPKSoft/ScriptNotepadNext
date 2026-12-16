@@ -41,16 +41,11 @@ const waitUntil = async (what, check, timeout = 60_000) => {
     }
 };
 
-/** The files a program needs beside it, in its folder of resources. */
-const checkResources = (resources, { importer }) => {
-    for (const file of ["csharp-host/ScriptNotepadCSharpHost.dll", "csharp-host/ScriptNotepadCSharpHost.runtimeconfig.json"]) {
-        assert.ok(existsSync(path.join(resources, file)), `${file} in ${resources}`);
-    }
+/** The importer of the old program's data, which the Windows installers put beside the program. */
+const checkImporter = resources => {
     const importerPath = path.join(resources, "importer", "scriptnotepad-import.exe");
-    assert.equal(existsSync(importerPath), importer, `the importer in ${resources}`);
-    if (importer) {
-        assert.match(run(importerPath, ["--version"]), /^scriptnotepad-import \d+\.\d+\.\d+/);
-    }
+    assert.ok(existsSync(importerPath), `the importer in ${resources}`);
+    assert.match(run(importerPath, ["--version"]), /^scriptnotepad-import \d+\.\d+\.\d+/);
 };
 
 /**
@@ -108,7 +103,7 @@ const windows = async () => {
     const machine = path.join(process.env.ProgramFiles, PRODUCT);
     const installed = path.join(machine, `${BINARY}.exe`);
     assert.ok(existsSync(installed), `${installed} after the MSI`);
-    checkResources(machine, { importer: true });
+    checkImporter(machine);
     checkContextMenu("HKLM", installed);
     await checkStarts(installed);
     run("msiexec", ["/x", msi, "/qn", "/norestart"]);
@@ -125,7 +120,7 @@ const windows = async () => {
     run(setup, ["/S"]);
     const program = path.join(folder, `${BINARY}.exe`);
     assert.ok(existsSync(program), `${program} after the NSIS installer`);
-    checkResources(folder, { importer: true });
+    checkImporter(folder);
     checkContextMenu("HKCU", program);
     await checkStarts(program);
     // Installing again keeps the choice, unless /CONTEXTMENU says otherwise.
@@ -149,8 +144,6 @@ const linux = async () => {
     const files = run("dpkg", ["-L", name]).split("\n");
     const program = files.find(file => file.startsWith("/usr/bin/") && statSync(file).isFile());
     assert.ok(program !== undefined, `a program in /usr/bin: ${files.join(" ")}`);
-    const resources = path.dirname(files.find(file => file.endsWith("/csharp-host/ScriptNotepadCSharpHost.dll")) ?? "/");
-    checkResources(path.dirname(resources), { importer: false });
     assert.ok(files.some(file => file.endsWith(".desktop")), "a .desktop file");
     await checkStarts(program);
     run("sudo", ["apt-get", "remove", "-y", name]);
@@ -178,7 +171,6 @@ const macos = async () => {
         assert.ok(existsSync(app), `${app} in the disk image`);
         const copy = path.join(mkdtempSync(path.join(tmpdir(), "scriptnotepad-app-")), `${PRODUCT}.app`);
         run("cp", ["-R", app, copy]);
-        checkResources(path.join(copy, "Contents", "Resources"), { importer: false });
         const program = path.join(copy, "Contents", "MacOS", readdirSync(path.join(copy, "Contents", "MacOS"))[0]);
         await checkStarts(program);
     } finally {

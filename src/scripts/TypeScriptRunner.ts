@@ -3,23 +3,24 @@
 import { monaco } from "../utilities/app/Monaco";
 import { translatable } from "../utilities/app/TranslatedError";
 import type { Failure, RunResult } from "./ScriptBackend";
+import { originalLine, stackPosition } from "./SourceMap.ts";
 
 /** What a TypeScript script gets. The same declaration is given to the editor for the scripts. */
 export type ScriptInput = {
     text: string;
-    lines: string[];
+    eol: "\n" | "\r\n" | "\r";
     selected: boolean;
     fileName: string | undefined;
     languageId: string;
 };
 
-const declarations = `/** What a script gets: the selected text, or all of the text of the tab. */
+const declarations = `/** What a script gets: one selection, or all of the text of the tab. */
 declare type ScriptInput = {
-    /** The text with the line endings of the file. */
+    /** The text, with "\\n" as the line ending. */
     text: string;
-    /** The same text as lines that keep their line endings; joining them gives the text. */
-    lines: string[];
-    /** Whether the text is the selection. */
+    /** The line ending of the tab, for a script that needs to write it into the text. */
+    eol: "\\n" | "\\r\\n" | "\\r";
+    /** Whether the text is a selection. With several selections, the script runs once for each. */
     selected: boolean;
     /** The path of the tab's file, if it has one. */
     fileName: string | undefined;
@@ -46,6 +47,8 @@ const configure = () => {
             // The worker treats a model without a file extension (all tab models) as JavaScript when allowJs is
             // set, so it must stay off for TypeScript, or type annotations are reported as errors (8010).
             allowJs: defaults === monaco.typescript.javascriptDefaults,
+            // The lines of runtime errors.
+            sourceMap: true,
         });
     }
 };
@@ -72,8 +75,10 @@ const languageWorker = async (javascript: boolean) => {
     }
 };
 
+type Compiled = { code: string; mappings: string | undefined };
+
 /** Compiles a script to JavaScript, or returns its syntax errors. Type errors are shown in the editor only. */
-const compile = async (code: string, javascript: boolean): Promise<string | Failure> => {
+const compile = async (code: string, javascript: boolean): Promise<Compiled | Failure> => {
     configure();
     compiled += 1;
     const uri = monaco.Uri.file(`/scriptnotepad/run-${compiled}.${javascript ? "js" : "ts"}`);
@@ -97,16 +102,23 @@ const compile = async (code: string, javascript: boolean): Promise<string | Fail
             const failure = translatable("scriptNotCompiled", {}, "The script couldn't be compiled");
             return { kind: "compile", errors: [], line: null, ...failure };
         }
-        return file.text;
+        const map = output.outputFiles.find(file => file.name.endsWith(".js.map"));
+        let mappings: string | undefined;
+        try {
+            mappings = map === undefined ? undefined : (JSON.parse(map.text) as { mappings?: string }).mappings;
+        } catch {
+            mappings = undefined;
+        }
+        // The comment would point to a file that doesn't exist.
+        return { code: file.text.replace(/\n\/\/# sourceMappingURL=.*$/, ""), mappings };
     } finally {
         model.dispose();
     }
 };
 
-/** The source of the worker. The script is part of it, because the security policy doesn't allow `eval`. */
-const workerSource = (script: string) => `"use strict";
+const workerStart = `"use strict";
 (() => {
-    // Scripts change text; they don't need the network.
+    // Scripts change text; they don't need the network. The security policy forbids it too.
     const names = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "WebTransport", "importScripts",
         "indexedDB", "caches", "BroadcastChannel", "Worker", "SharedWorker", "navigator"];
     for (const name of names) {
@@ -126,7 +138,13 @@ const __module = { exports: {} };
 let __failure;
 try {
     (function (module, exports, require) {
-${script}
+`;
+
+/** The number of lines before the script in the worker's code. */
+const SCRIPT_OFFSET = workerStart.split("\n").length - 1;
+
+/** The source of the worker. The script is part of it, because the security policy doesn't allow `eval`. */
+const workerSource = (script: string) => `${workerStart}${script}
     })(__module, __module.exports, name => {
         throw new Error("Scripts can't import modules: " + name);
     });
@@ -143,18 +161,22 @@ self.onmessage = async ({ data }) => {
         if (typeof run !== "function") {
             throw new Error("The script must export a function: export default function run(input: ScriptInput): string");
         }
-        let result = await run(data);
-        if (Array.isArray(result) && result.every(line => typeof line === "string")) {
-            result = result.join("");
+        const texts = [];
+        for (const input of data) {
+            let result = await run(input);
+            if (Array.isArray(result) && result.every(line => typeof line === "string")) {
+                result = result.join("\\n");
+            }
+            if (typeof result !== "string") {
+                const type = result === null ? "null" : Array.isArray(result) ? "array" : typeof result;
+                throw new Error("The script must return a string or an array of strings, not " + type);
+            }
+            texts.push(result);
         }
-        if (typeof result !== "string") {
-            const type = result === null ? "null" : Array.isArray(result) ? "array" : typeof result;
-            throw new Error("The script must return a string or an array of strings, not " + type);
-        }
-        postMessage({ ok: true, text: result });
+        postMessage({ ok: true, texts });
     } catch (error) {
         const message = error instanceof Error ? error.name + ": " + error.message : String(error);
-        postMessage({ ok: false, message });
+        postMessage({ ok: false, message, stack: error instanceof Error ? error.stack : undefined });
     }
 };
 `;
@@ -165,28 +187,42 @@ let stopRunning: (() => void) | undefined;
 /** Stops the TypeScript script that is running, if any. */
 export const cancelTypeScript = () => stopRunning?.();
 
-/** Runs a TypeScript or JavaScript script. */
+/** The line of the script where an error happened, from the stack of the error in the worker. */
+const scriptLine = (stack: string | undefined, compiled: Compiled) => {
+    const position = stackPosition(stack);
+    if (position === undefined || position.line <= SCRIPT_OFFSET) {
+        return null;
+    }
+    const line = position.line - SCRIPT_OFFSET;
+    if (compiled.mappings === undefined) {
+        return line;
+    }
+    return originalLine(compiled.mappings, line, position.column) ?? null;
+};
+
+/** Runs a TypeScript or JavaScript script once for each input, all within the time limit. */
 export const runTypeScript = async (
     code: string,
     javascript: boolean,
-    input: ScriptInput,
+    inputs: ScriptInput[],
     timeout: number
 ): Promise<RunResult> => {
-    const script = await compile(code, javascript);
-    if (typeof script !== "string") {
-        return { kind: "failed", failure: script };
+    const compiled = await compile(code, javascript);
+    if ("kind" in compiled) {
+        return { kind: "failed", failure: compiled };
     }
     cancelTypeScript();
-    const url = URL.createObjectURL(new Blob([workerSource(script)], { type: "text/javascript" }));
+    const url = URL.createObjectURL(new Blob([workerSource(compiled.code)], { type: "text/javascript" }));
     const worker = new Worker(url, { name: "script" });
     const failed = (
         kind: Failure["kind"],
         message: string,
         key?: string,
-        params?: Record<string, unknown>
+        params?: Record<string, unknown>,
+        line: number | null = null
     ): RunResult => ({
         kind: "failed",
-        failure: { kind, message, errors: [], line: null, key, params },
+        failure: { kind, message, errors: [], line, key, params },
     });
     return await new Promise<RunResult>(resolve => {
         const finish = (result: RunResult) => {
@@ -212,16 +248,24 @@ export const runTypeScript = async (
             timeout
         );
         stopRunning = () => finish(failed("cancelled", "The script was stopped", "scriptStopped"));
-        worker.onmessage = ({ data }: MessageEvent<{ ok: boolean; text?: string; message?: string }>) =>
-            finish(data.ok ? { kind: "done", text: data.text ?? "" } : failed("runtime", data.message ?? ""));
+        worker.onmessage = ({
+            data,
+        }: MessageEvent<{ ok: boolean; texts?: string[]; message?: string; stack?: string }>) =>
+            finish(
+                data.ok
+                    ? { kind: "done", texts: data.texts ?? [] }
+                    : failed("runtime", data.message ?? "", undefined, undefined, scriptLine(data.stack, compiled))
+            );
         worker.onerror = event => {
             event.preventDefault();
+            const line =
+                event.lineno > SCRIPT_OFFSET ? scriptLine(`blob:x:${event.lineno}:${event.colno}`, compiled) : null;
             finish(
                 event.message
-                    ? failed("runtime", event.message)
-                    : failed("runtime", "The script failed", "scriptFailedPlain")
+                    ? failed("runtime", event.message, undefined, undefined, line)
+                    : failed("runtime", "The script failed", "scriptFailedPlain", undefined, line)
             );
         };
-        worker.postMessage(input);
+        worker.postMessage(inputs);
     });
 };

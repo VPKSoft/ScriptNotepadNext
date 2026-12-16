@@ -1,40 +1,33 @@
-//! Scripts that change the text of a tab. A script gets the selected text, or the whole text, and
-//! returns the new text. A failure leaves the text as it was.
+//! Scripts that change the text of a tab. A script gets the selected text, or the whole text, with
+//! `\n` as the line ending, and returns the new text. A failure leaves the text as it was.
 //!
 //! - [`library`] finds the scripts in the scripts folder and creates new ones.
-//! - [`csharp`] runs C# scripts in a separate .NET process, so that the old scripts work unchanged.
-//! - [`process::run_command`] runs scripts in other languages as external programs.
+//! - [`process::run_command`] runs scripts as external programs.
 //!
-//! TypeScript scripts run in the user interface, in a web worker.
+//! TypeScript and JavaScript scripts run in the user interface, in a web worker.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-pub mod csharp;
 pub mod library;
 pub mod process;
 
-pub use csharp::CsharpHost;
-pub use library::{create, list, Input, Language, Script, Template};
-pub use process::run_command;
+pub use library::{create, list, parse_header, Header, Language, Script, Template};
+pub use process::{run_command, Tab};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FailureKind {
     /// The script has errors; see [`Failure::errors`].
     Compile,
-    /// A C# script doesn't have the class and method that are called.
-    Entry,
     /// The script failed while running.
     Runtime,
     Timeout,
     Cancelled,
     /// The program that runs the script couldn't be started.
     Start,
-    /// The C# add-on or the .NET runtime is missing.
-    NoRuntime,
 }
 
 /// A compile error, with the line and column in the script starting from one.
