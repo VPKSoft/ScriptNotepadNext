@@ -64,12 +64,12 @@ let AppToolbar = <T,>({
             {toolBarItems.map((item, index) =>
                 isToolBarSeparator(item) ? (
                     <span
-                        key={index} //
+                        key={index}
                         id={`${id}-separator-${index}`}
                         className="AppToolbar-separator"
                     />
                 ) : (
-                    <TooltipObjectButton //
+                    <TooltipObjectButton
                         key={index}
                         id={`${id}-button-${index}`}
                         icon={item.icon}

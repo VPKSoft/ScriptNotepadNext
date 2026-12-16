@@ -271,7 +271,7 @@ let App = ({ className, id }: AppProps) => {
             {notificationContext}
             {modalContext}
             {!mobile && (
-                <WindowTitle //
+                <WindowTitle
                     id="window-title"
                     title={appTitle}
                     closeViaEventAccept
@@ -282,14 +282,14 @@ let App = ({ className, id }: AppProps) => {
                     closeTitle={translate("close")}
                 />
             )}
-            <AppMenuToolbar //
+            <AppMenuToolbar
                 id="app-menu-toolbar"
                 mobile={mobile}
                 menuItems={menuItems}
                 onItemClick={onMenuItemClick}
                 darkMode={previewDarkMode ?? settings.dark_mode ?? false}
             />
-            <div //
+            <div
                 id={id}
                 className={classNames("App", className)}
             >
@@ -300,7 +300,7 @@ let App = ({ className, id }: AppProps) => {
                     />
                 )}
                 {testing === false && (
-                    <EditorPage //
+                    <EditorPage
                         id="editor-page"
                         ref={editor}
                         darkMode={previewDarkMode ?? settings.dark_mode ?? false}
@@ -311,7 +311,7 @@ let App = ({ className, id }: AppProps) => {
                     />
                 )}
             </div>
-            <AboutPopup //
+            <AboutPopup
                 id="about-popup"
                 visible={aboutPopupVisible}
                 onClose={aboutPopupClose}
@@ -319,7 +319,7 @@ let App = ({ className, id }: AppProps) => {
                 beforeInstall={saveBeforeUpdate}
             />
             {updateSettings && (
-                <PreferencesPopup //
+                <PreferencesPopup
                     id="preferences-popup"
                     visible={preferencesVisible}
                     onClose={onPreferencesClose}
@@ -329,13 +329,13 @@ let App = ({ className, id }: AppProps) => {
                     toggleDarkMode={toggleDarkMode}
                 />
             )}
-            <Drawer //
+            <Drawer
                 onClose={onCloseDrawer}
                 open={drawerVisible}
                 size="70%"
                 closable={false}
             >
-                <AppMenu //
+                <AppMenu
                     id="drawer-menu"
                     className="AppMenu"
                     mode="inline"

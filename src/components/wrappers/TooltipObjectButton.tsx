@@ -59,7 +59,7 @@ let TooltipObjectButton = <T,>({
 
     return (
         <Tooltip title={tooltipTitle}>
-            <Button //
+            <Button
                 id={id}
                 className={classNames("TooltipObjectButton", className)}
                 onClick={onClickCallback}

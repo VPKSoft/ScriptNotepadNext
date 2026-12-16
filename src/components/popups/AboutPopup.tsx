@@ -124,7 +124,7 @@ let AboutPopup = ({
     }, [error, errorMessage, notification]);
 
     return (
-        <Modal //
+        <Modal
             title={translate("about")}
             onOk={onClose}
             open={visible}
@@ -177,9 +177,7 @@ SOFTWARE."
                         onClick={openGitHubUrl}
                     />
                 </div>
-                <div
-                    className="Popup-UpdateNotify" //
-                >
+                <div className="Popup-UpdateNotify">
                     {shouldUpdate ? (
                         <div className={classNames("Popup-UpdateNotify-text", "Popup-UpdateNotify-text-updates")}>
                             {translate("newVersionAvailable")}
@@ -252,11 +250,7 @@ SOFTWARE."
                 )}
                 {error && <div className="VersionCheckError-text">{errorMessage}</div>}
                 <div className="Popup-ButtonRow">
-                    <Button //
-                        onClick={onClose}
-                    >
-                        {translate("ok")}
-                    </Button>
+                    <Button onClick={onClose}>{translate("ok")}</Button>
                 </div>
             </div>
         </Modal>

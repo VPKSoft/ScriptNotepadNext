@@ -50,7 +50,7 @@ let AppMenu = ({
             id={id}
             className={classNames("AppMenu", className)}
         >
-            <Menu //
+            <Menu
                 mode={mode}
                 items={items}
                 onClick={onClick}
