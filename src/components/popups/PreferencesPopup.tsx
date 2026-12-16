@@ -114,7 +114,7 @@ let PreferencesPopup = ({
     }, [onClose]);
 
     return (
-        <Modal //
+        <Modal
             title={title}
             open={visible}
             width={600}
@@ -134,7 +134,7 @@ let PreferencesPopup = ({
                                 <div>{translate("language")}</div>
                             </td>
                             <td>
-                                <Select //
+                                <Select
                                     className="Select-width"
                                     options={[{ code: "", name: translate("systemLanguage") }, ...currentLocales]}
                                     fieldNames={{ label: "name", value: "code" }}
@@ -148,7 +148,7 @@ let PreferencesPopup = ({
                                 <div>{translate("saveWindowPosition")}</div>
                             </td>
                             <td>
-                                <Checkbox //
+                                <Checkbox
                                     checked={settingsInternal.save_window_state}
                                     onChange={setSaveWindowState}
                                 />
@@ -159,7 +159,7 @@ let PreferencesPopup = ({
                                 <div>{translate("darkMode")}</div>
                             </td>
                             <td>
-                                <Checkbox //
+                                <Checkbox
                                     checked={settingsInternal.dark_mode}
                                     onChange={setDarkMode}
                                 />
@@ -170,7 +170,7 @@ let PreferencesPopup = ({
                                 <div>{translate("fontFamily")}</div>
                             </td>
                             <td>
-                                <Input //
+                                <Input
                                     className="Select-width"
                                     placeholder="Consolas, monospace"
                                     value={settingsInternal.font_family}
@@ -183,7 +183,7 @@ let PreferencesPopup = ({
                                 <div>{translate("fontSize")}</div>
                             </td>
                             <td>
-                                <InputNumber //
+                                <InputNumber
                                     min={6}
                                     max={72}
                                     precision={0}
@@ -197,7 +197,7 @@ let PreferencesPopup = ({
                                 <div>{translate("tabSize")}</div>
                             </td>
                             <td>
-                                <InputNumber //
+                                <InputNumber
                                     min={1}
                                     max={16}
                                     precision={0}
@@ -211,7 +211,7 @@ let PreferencesPopup = ({
                                 <div>{translate("insertSpaces")}</div>
                             </td>
                             <td>
-                                <Checkbox //
+                                <Checkbox
                                     checked={settingsInternal.insert_spaces}
                                     onChange={e => change({ insert_spaces: e.target.checked })}
                                 />
@@ -222,7 +222,7 @@ let PreferencesPopup = ({
                                 <div>{translate("wordWrap")}</div>
                             </td>
                             <td>
-                                <Checkbox //
+                                <Checkbox
                                     checked={settingsInternal.word_wrap}
                                     onChange={e => change({ word_wrap: e.target.checked })}
                                 />
@@ -233,7 +233,7 @@ let PreferencesPopup = ({
                                 <div>{translate("showWhitespace")}</div>
                             </td>
                             <td>
-                                <Checkbox //
+                                <Checkbox
                                     checked={settingsInternal.show_whitespace}
                                     onChange={e => change({ show_whitespace: e.target.checked })}
                                 />
@@ -244,7 +244,7 @@ let PreferencesPopup = ({
                                 <div>{translate("minimap")}</div>
                             </td>
                             <td>
-                                <Checkbox //
+                                <Checkbox
                                     checked={settingsInternal.minimap}
                                     onChange={e => change({ minimap: e.target.checked })}
                                 />
@@ -255,7 +255,7 @@ let PreferencesPopup = ({
                                 <div>{translate("checkUpdates")}</div>
                             </td>
                             <td>
-                                <Checkbox //
+                                <Checkbox
                                     checked={settingsInternal.check_updates}
                                     onChange={e => change({ check_updates: e.target.checked })}
                                 />
@@ -264,16 +264,8 @@ let PreferencesPopup = ({
                     </tbody>
                 </table>
                 <div className="Popup-ButtonRow">
-                    <Button //
-                        onClick={onOkClick}
-                    >
-                        {translate("ok")}
-                    </Button>
-                    <Button //
-                        onClick={onCancelClick}
-                    >
-                        {translate("cancel")}
-                    </Button>
+                    <Button onClick={onOkClick}>{translate("ok")}</Button>
+                    <Button onClick={onCancelClick}>{translate("cancel")}</Button>
                 </div>
             </div>
         </Modal>

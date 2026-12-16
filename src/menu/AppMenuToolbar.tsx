@@ -66,19 +66,19 @@ let AppMenuToolbar = ({
     );
 
     return (
-        <div //
+        <div
             id={id}
             className={classNames("AppMenuToolbar", className)}
         >
             {!mobile && (
-                <AppMenu //
+                <AppMenu
                     id={`${id}-menu`}
                     items={menuItems}
                     onItemClick={onToolbarItemInternal}
                     darkMode={darkMode}
                 />
             )}
-            <AppToolbar //
+            <AppToolbar
                 id={`${id}-toolbar`}
                 toolBarItems={appToolbarItems(mobile, translate)}
                 onItemClick={onToolbarItemInternal}
