@@ -16,6 +16,7 @@ tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
 notepad_documents = { path = "../crates/documents" }
+notepad_language_servers = { path = "../crates/language_servers" }
 notepad_scripts = { path = "../crates/scripts" }
 notepad_search = { path = "../crates/search" }
 notepad_storage = { path = "../crates/storage" }

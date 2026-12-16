@@ -20,7 +20,7 @@ Read [AGENTS.md](AGENTS.md): every change to `master` goes through a pull reques
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
-- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, `node scripts/test-marks.mjs` for marks, `node scripts/test-finnish.mjs` for the user interface in Finnish (the `browser` option of `start` sets the language of the system), and `node scripts/test-updates.mjs` for updates (a local server through `SCRIPTNOTEPAD_UPDATE_URL`, which only accepts addresses on this computer; the update is signed with a throwaway key, so it must be refused). All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, `node scripts/test-marks.mjs` for marks, `node scripts/test-language-servers.mjs` for C# completions (skipped without Roslyn's language server), `node scripts/test-finnish.mjs` for the user interface in Finnish (the `browser` option of `start` sets the language of the system), and `node scripts/test-updates.mjs` for updates (a local server through `SCRIPTNOTEPAD_UPDATE_URL`, which only accepts addresses on this computer; the update is signed with a throwaway key, so it must be refused). All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - `npm run version-check`: checks that every copy of the version is the same. `npm run new-version -- <major|minor|patch|premajor|preminor|prepatch|prerelease|1.2.3> [id]` changes it and moves the Unreleased part of `CHANGELOG.md` under it; it doesn't commit or tag.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
@@ -67,6 +67,16 @@ A script gets each selection, or all of the text of the active tab, with `\n` as
 - TypeScript scripts run in the window: `src/scripts/TypeScriptRunner.ts` compiles them with Monaco's TypeScript worker and runs them in a Blob worker without network APIs, once for each selection. The CSP forbids `eval`, so the compiled code is part of the worker's source. Runtime errors are mapped to the script's lines with the source map (`src/scripts/SourceMap.ts`, tested in `tests/SourceMap.test.ts`).
 - The Text menu's commands are pure functions in `src/scripts/TextCommands.ts`, tested in `tests/TextCommands.test.ts`. `src/components/scripts/UseScripts.tsx` runs both kinds and shows the errors.
 - `crates/scripts/tests/scripts.rs` runs a C# script if the .NET 10 SDK is installed; `scripts/test-scripts.mjs` tests scripts in the application.
+
+### Language servers
+
+C# tabs get completions, hovers, parameter help and errors from Roslyn's language server, which the user installs (VS Code's C# extension or the `roslyn-language-server` .NET tool); the program includes none. Desktop only.
+
+- `crates/language_servers` (no Tauri dependency) finds a language's server and its arguments (`find`, with `--stdio` and `--clientProcessId`, so it stops with the program) and frames the messages. `src-tauri/src/language_servers.rs` runs it and passes the messages as `language-server-message` events; it doesn't parse them.
+- `src/editor/LanguageClient.ts` is the JSON-RPC side, without Monaco (tested in `tests/LanguageClient.test.ts`), and answers the server's requests the editor needn't know, e.g. `workspace/configuration` with defaults. `src/editor/LanguageServers.ts` registers Monaco's providers and keeps the servers' documents in step with the models.
+- A server knows a document by its file, so only tabs with a file are opened in it (`Workspace.pathOf`); without a project, Roslyn loads a `.cs` file as a .NET 10 file-based app, as the C# scripts are. Roslyn gives errors only when asked (`textDocument/diagnostic`), and asks for them to be asked again when it has loaded the project.
+- A server that isn't installed or fails to start isn't tried again until the program restarts. Failed requests are ignored: they only mean no help.
+- `scripts/test-language-servers.mjs` tests it in the application, if Roslyn's server is installed.
 
 ### Marks
 

@@ -528,6 +528,16 @@ export class Workspace {
         });
     }
 
+    /** The file of the tab whose model this is; `undefined` if the tab has no file or isn't loaded. */
+    pathOf(model: monaco.editor.ITextModel): string | undefined {
+        for (const [id, loaded] of this.loaded) {
+            if (loaded.model === model) {
+                return this.find(id)?.path ?? undefined;
+            }
+        }
+        return undefined;
+    }
+
     /** Gives the focus back to the editor, e.g. after a menu command. */
     focus() {
         this.editor.focus();
