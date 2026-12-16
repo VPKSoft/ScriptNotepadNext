@@ -375,7 +375,20 @@ export const appMenuItems = (
                 icon: <FontAwesomeIcon icon={(script.language === "command" ? faTerminal : faFileCode) as IconProp} />,
                 extra: script.shortcut ?? undefined,
             })),
-            ...(scripts.length > 0 ? [{ type: "divider" as const }] : []),
+            ...(scripts.length > 0
+                ? [
+                      { type: "divider" as const },
+                      {
+                          key: "editScriptMenu" as const,
+                          label: localize?.("editScript") ?? "Edit script",
+                          icon: <FontAwesomeIcon icon={faPenToSquare as IconProp} />,
+                          children: scripts.map(script => ({
+                              key: `editScript:${script.path}` as const,
+                              label: script.name,
+                          })),
+                      },
+                  ]
+                : []),
             {
                 key: "newScriptMenu",
                 label: localize?.("newScript") ?? "New script",
@@ -496,6 +509,7 @@ export const appMenuItems = (
 export type MenuKeys =
     | `recent:${string}`
     | `script:${string}`
+    | `editScript:${string}`
     | `text:${TextCommand}`
     | `mark:${MarkStyle}`
     | `clearMark:${MarkStyle}`
@@ -509,6 +523,7 @@ export type MenuKeys =
     | "base64Menu"
     | "insertDateTimeMenu"
     | "scriptsMenu"
+    | "editScriptMenu"
     | "newScriptMenu"
     | "newCsharpScriptMenu"
     | "newTypeScriptScriptMenu"

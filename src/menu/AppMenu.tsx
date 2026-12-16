@@ -34,7 +34,11 @@ let AppMenu = ({ items, className, id, mode = "horizontal", onItemClick }: AppMe
     const onClick: MenuProps["onClick"] = React.useCallback(
         (e: MenuInfo) => {
             const key = e.key as MenuKeys;
-            onItemClick(key);
+            const { ctrlKey, metaKey } = e.domEvent as React.MouseEvent;
+            // Ctrl+click on a script opens it for editing instead of running it.
+            onItemClick(
+                key.startsWith("script:") && (ctrlKey || metaKey) ? `editScript:${key.slice("script:".length)}` : key
+            );
         },
         [onItemClick]
     );
