@@ -29,36 +29,23 @@ import type { CommonProps } from "../components/Types";
 import { TooltipObjectButton } from "../components/wrappers/TooltipObjectButton";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../utilities/app/AntdConstants";
 
-export type ToolBarItem<T> = {
-    icon: React.ReactNode;
-    title: string;
-    tooltipTitle: string;
-    clickActionObject: T;
-};
-
-export type ToolBarSeparator = "|";
-
 /**
  * The props for the {@link AppToolbar} component.
  */
-export type AppToolbarProps<T> = {
+type AppToolbarProps<T> = {
     toolBarItems: (ToolBarItem<T> | ToolBarSeparator)[];
     darkMode: boolean;
     onItemClick: (item: T) => void;
 } & CommonProps;
-
-// Type quard for tool bar item
-const isToolBarSeparator = <T,>(item: ToolBarItem<T> | ToolBarSeparator): item is ToolBarSeparator => {
-    return (item as ToolBarSeparator) === "|";
-};
 
 /**
  * A component for the application toolbar for the PasswordKeeper.
  * @param param0 The component props {@link AppToolbarProps}.
  * @returns A component.
  */
-const AppToolbarComponent = <T,>({
+let AppToolbar = <T,>({
     className, //
+    id,
     toolBarItems,
     onItemClick,
 }: AppToolbarProps<T>) => {
@@ -70,16 +57,18 @@ const AppToolbarComponent = <T,>({
     );
 
     return (
-        <div className={classNames(AppToolbar.name, className)}>
+        <div id={id} className={classNames("AppToolbar", className)}>
             {toolBarItems.map((item, index) =>
                 isToolBarSeparator(item) ? (
                     <span
                         key={index} //
+                        id={`${id}-separator-${index}`}
                         className="AppToolbar-separator"
                     />
                 ) : (
                     <TooltipObjectButton //
                         key={index}
+                        id={`${id}-button-${index}`}
                         icon={item.icon}
                         tooltipTitle={item.tooltipTitle}
                         objectData={item.clickActionObject}
@@ -91,7 +80,7 @@ const AppToolbarComponent = <T,>({
     );
 };
 
-const AppToolbar = styled(AppToolbarComponent)`
+AppToolbar = styled(AppToolbar)`
     display: flex;
     flex-direction: row;
     gap: 4px;
@@ -102,4 +91,19 @@ const AppToolbar = styled(AppToolbarComponent)`
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
 `;
 
+type ToolBarItem<T> = {
+    icon: React.ReactNode;
+    title: string;
+    tooltipTitle: string;
+    clickActionObject: T;
+};
+
+type ToolBarSeparator = "|";
+
+// Type quard for tool bar item
+const isToolBarSeparator = <T,>(item: ToolBarItem<T> | ToolBarSeparator): item is ToolBarSeparator => {
+    return (item as ToolBarSeparator) === "|";
+};
+
+export type { AppToolbarProps, ToolBarItem, ToolBarSeparator };
 export { AppToolbar };

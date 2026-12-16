@@ -48,8 +48,9 @@ type AppMenuToolbarProps = {
  * @param param0 The component props: {@link AppMenuToolbarProps}.
  * @returns A component.
  */
-const AppMenuToolbarComponent = ({
+let AppMenuToolbar = ({
     className, //
+    id,
     menuItems,
     darkMode,
     mobile,
@@ -66,16 +67,19 @@ const AppMenuToolbarComponent = ({
 
     return (
         <div //
-            className={classNames(AppMenuToolbar.name, className)}
+            id={id}
+            className={classNames("AppMenuToolbar", className)}
         >
             {!mobile && (
                 <AppMenu //
+                    id={`${id}-menu`}
                     items={menuItems}
                     onItemClick={onToolbarItemInternal}
                     darkMode={darkMode}
                 />
             )}
             <AppToolbar //
+                id={`${id}-toolbar`}
                 toolBarItems={appToolbarItems(mobile, translate)}
                 onItemClick={onToolbarItemInternal}
                 darkMode={darkMode}
@@ -84,7 +88,7 @@ const AppMenuToolbarComponent = ({
     );
 };
 
-const AppMenuToolbar = styled(AppMenuToolbarComponent)`
+AppMenuToolbar = styled(AppMenuToolbar)`
     display: flex;
     flex-direction: column;
     min-height: 0px;

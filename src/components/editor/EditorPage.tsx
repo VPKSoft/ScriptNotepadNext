@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import * as dialogs from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { Alert, Button, Dropdown, Input, type MenuProps, Modal, Select, Tabs } from "antd";
 import classNames from "classnames";
 import * as React from "react";
@@ -24,34 +24,6 @@ import { useSearch } from "../search/UseSearch";
 import type { CommonProps } from "../Types";
 import { StatusBar } from "./StatusBar";
 
-const FILE_CHECK_INTERVAL = 3000;
-
-/** The menu items that only run an action of the editor. */
-const editorActions: Partial<Record<MenuKeys, string>> = {
-    undoMenu: "undo",
-    redoMenu: "redo",
-    cutMenu: "editor.action.clipboardCutAction",
-    copyMenu: "editor.action.clipboardCopyAction",
-    pasteMenu: "editor.action.clipboardPasteAction",
-    selectAllMenu: "editor.action.selectAll",
-    commentMenu: "editor.action.commentLine",
-    formatMenu: "editor.action.formatDocument",
-    zoomInMenu: "editor.action.fontZoomIn",
-    zoomOutMenu: "editor.action.fontZoomOut",
-    zoomResetMenu: "editor.action.fontZoomReset",
-};
-
-/** The actions the menu and the window can start. */
-export type EditorHandle = {
-    /** Returns `false` if the key isn't for the editor. */
-    execute: (key: MenuKeys) => boolean;
-    focus: () => void;
-    /** Saves everything; rejects if something couldn't be saved. */
-    save: () => Promise<void>;
-    /** Saves everything and stops editing. If it fails, editing can continue. */
-    saveAndStop: () => Promise<void>;
-};
-
 type EditorPageProps = {
     darkMode: boolean;
     settings: Settings;
@@ -63,73 +35,7 @@ type EditorPageProps = {
     ref?: React.Ref<EditorHandle>;
 } & CommonProps;
 
-/** A dialog that asks for a name, the width of wrapped lines, or a line to go to. */
-type NameDialog = {
-    kind: "newSession" | "renameSession" | "renameTab" | "newScript" | "wrapWidth" | "lineNumber";
-    name: string;
-    tab?: string;
-    template?: ScriptTemplate;
-    /** The number of lines, for going to a line. */
-    lines?: number;
-};
-
-const DEFAULT_WRAP_WIDTH = "80";
-
-const newScripts: Partial<Record<MenuKeys, ScriptTemplate>> = {
-    newTypeScriptScriptMenu: "typescript",
-    newCsharpScriptMenu: "csharp",
-    newCommandScriptMenu: "command",
-};
-
-const validWidth = (text: string) => /^\d+$/.test(text.trim()) && Number(text) > 0;
-
-/** Whether the text of a dialog can be accepted. */
-const validDialog = ({ kind, name, lines }: NameDialog) => {
-    if (name.trim().length === 0) {
-        return false;
-    }
-    if (kind === "wrapWidth") {
-        return validWidth(name);
-    }
-    if (kind === "lineNumber") {
-        return validWidth(name) && Number(name) <= (lines ?? 1);
-    }
-    return true;
-};
-
-const questionTexts = (question: Question, translate: LocalizeFunction) => {
-    const { title } = question;
-    switch (question.kind) {
-        case "large":
-            return [translate("openLarge", undefined, { title }, false), translate("openAnyway")];
-        case "binary":
-            return [translate("openBinary", undefined, { title }, false), translate("openAnyway")];
-        case "changed":
-            return [translate("saveChanged", undefined, { title }, false), translate("overwrite")];
-        case "lossy":
-            return [translate("saveLossy", undefined, { title }, false), translate("saveAnyway")];
-        case "discard":
-            return [translate("discardChanges", undefined, { title }, false), translate("discard")];
-        case "unmappable": {
-            const characters = [...question.characters].join(" ");
-            const { encoding } = question;
-            return [
-                translate("saveUnmappable", undefined, { title, characters, encoding }, false),
-                translate("saveAsUtf8"),
-            ];
-        }
-    }
-};
-
-const EditorPageComponent = ({
-    className,
-    darkMode,
-    settings,
-    notify,
-    onRecentFiles,
-    onScripts,
-    ref,
-}: EditorPageProps) => {
+let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, onScripts, ref }: EditorPageProps) => {
     const { translate } = useTranslate();
     const container = React.useRef<HTMLDivElement>(null);
     const workspace = React.useRef<Workspace>(null);
@@ -159,13 +65,13 @@ const EditorPageComponent = ({
         },
         choosePath: async tab => {
             const defaultPath = tab.path ?? (tab.title.includes(".") ? tab.title : `${tabTitle(tab)}.txt`);
-            return await dialogs.save({ defaultPath });
+            return await save({ defaultPath });
         },
     };
 
     const openFiles = React.useCallback(async () => {
         try {
-            const paths = await dialogs.open({ multiple: true });
+            const paths = await open({ multiple: true });
             workspace.current?.openFiles(paths ?? []);
         } catch (error) {
             options.current?.onError(error);
@@ -207,9 +113,9 @@ const EditorPageComponent = ({
             void newWorkspace.openPendingFiles();
 
             // The user may shut down the computer after moving to another program.
-            const save = () => void newWorkspace.save().catch(error => current().onError(error));
+            const saveWorkspace = () => void newWorkspace.save().catch(error => current().onError(error));
             const check = () => void newWorkspace.checkFiles();
-            window.addEventListener("blur", save);
+            window.addEventListener("blur", saveWorkspace);
             window.addEventListener("focus", check);
             const interval = setInterval(check, FILE_CHECK_INTERVAL);
             const listeners = [
@@ -221,7 +127,7 @@ const EditorPageComponent = ({
                 }),
             ];
             close = () => {
-                window.removeEventListener("blur", save);
+                window.removeEventListener("blur", saveWorkspace);
                 window.removeEventListener("focus", check);
                 clearInterval(interval);
                 for (const listener of listeners) {
@@ -383,11 +289,11 @@ const EditorPageComponent = ({
 
     const compareFiles = React.useCallback(() => {
         void compare(async () => {
-            const first = await dialogs.open({ title: translate("selectFirstFile") });
+            const first = await open({ title: translate("selectFirstFile") });
             if (first === null) {
                 return undefined;
             }
-            const second = await dialogs.open({ title: translate("selectSecondFile") });
+            const second = await open({ title: translate("selectSecondFile") });
             if (second === null) {
                 return undefined;
             }
@@ -654,7 +560,7 @@ const EditorPageComponent = ({
     const conflict = active && state?.conflicts.get(active.id);
 
     return (
-        <div className={classNames("EditorPage", className)}>
+        <div id={id} className={classNames("EditorPage", className)}>
             {modalContext}
             {scripts.contextHolder}
             <Tabs
@@ -712,13 +618,14 @@ const EditorPageComponent = ({
             {active?.lossy && (
                 <Alert banner type="warning" title={translate("lossyFile", undefined, { encoding: active.encoding })} />
             )}
-            {search.visible && <SearchPanel search={search} />}
+            {search.visible && <SearchPanel id="search-panel" search={search} />}
             <div className="editorArea">
                 <Dropdown menu={editorMenu} trigger={["contextMenu"]}>
                     <div className="editor" ref={container} />
                 </Dropdown>
                 {comparison !== undefined && (
                     <DiffView
+                        id="diff-view"
                         left={comparison.left}
                         right={comparison.right}
                         settings={settings}
@@ -726,8 +633,9 @@ const EditorPageComponent = ({
                     />
                 )}
             </div>
-            <SearchResults search={search} />
+            <SearchResults id="search-results" search={search} />
             <StatusBar
+                id="status-bar"
                 editor={editor}
                 tab={active}
                 onLanguage={language => void workspace.current?.setLanguage(language)}
@@ -759,7 +667,7 @@ const EditorPageComponent = ({
     );
 };
 
-const EditorPage = styled(EditorPageComponent)`
+EditorPage = styled(EditorPage)`
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -812,4 +720,91 @@ const EditorPage = styled(EditorPageComponent)`
     }
 `;
 
+const FILE_CHECK_INTERVAL = 3000;
+
+/** The menu items that only run an action of the editor. */
+const editorActions: Partial<Record<MenuKeys, string>> = {
+    undoMenu: "undo",
+    redoMenu: "redo",
+    cutMenu: "editor.action.clipboardCutAction",
+    copyMenu: "editor.action.clipboardCopyAction",
+    pasteMenu: "editor.action.clipboardPasteAction",
+    selectAllMenu: "editor.action.selectAll",
+    commentMenu: "editor.action.commentLine",
+    formatMenu: "editor.action.formatDocument",
+    zoomInMenu: "editor.action.fontZoomIn",
+    zoomOutMenu: "editor.action.fontZoomOut",
+    zoomResetMenu: "editor.action.fontZoomReset",
+};
+
+/** The actions the menu and the window can start. */
+type EditorHandle = {
+    /** Returns `false` if the key isn't for the editor. */
+    execute: (key: MenuKeys) => boolean;
+    focus: () => void;
+    /** Saves everything; rejects if something couldn't be saved. */
+    save: () => Promise<void>;
+    /** Saves everything and stops editing. If it fails, editing can continue. */
+    saveAndStop: () => Promise<void>;
+};
+
+/** A dialog that asks for a name, the width of wrapped lines, or a line to go to. */
+type NameDialog = {
+    kind: "newSession" | "renameSession" | "renameTab" | "newScript" | "wrapWidth" | "lineNumber";
+    name: string;
+    tab?: string;
+    template?: ScriptTemplate;
+    /** The number of lines, for going to a line. */
+    lines?: number;
+};
+
+const DEFAULT_WRAP_WIDTH = "80";
+
+const newScripts: Partial<Record<MenuKeys, ScriptTemplate>> = {
+    newTypeScriptScriptMenu: "typescript",
+    newCsharpScriptMenu: "csharp",
+    newCommandScriptMenu: "command",
+};
+
+const validWidth = (text: string) => /^\d+$/.test(text.trim()) && Number(text) > 0;
+
+/** Whether the text of a dialog can be accepted. */
+const validDialog = ({ kind, name, lines }: NameDialog) => {
+    if (name.trim().length === 0) {
+        return false;
+    }
+    if (kind === "wrapWidth") {
+        return validWidth(name);
+    }
+    if (kind === "lineNumber") {
+        return validWidth(name) && Number(name) <= (lines ?? 1);
+    }
+    return true;
+};
+
+const questionTexts = (question: Question, translate: LocalizeFunction) => {
+    const { title } = question;
+    switch (question.kind) {
+        case "large":
+            return [translate("openLarge", undefined, { title }, false), translate("openAnyway")];
+        case "binary":
+            return [translate("openBinary", undefined, { title }, false), translate("openAnyway")];
+        case "changed":
+            return [translate("saveChanged", undefined, { title }, false), translate("overwrite")];
+        case "lossy":
+            return [translate("saveLossy", undefined, { title }, false), translate("saveAnyway")];
+        case "discard":
+            return [translate("discardChanges", undefined, { title }, false), translate("discard")];
+        case "unmappable": {
+            const characters = [...question.characters].join(" ");
+            const { encoding } = question;
+            return [
+                translate("saveUnmappable", undefined, { title, characters, encoding }, false),
+                translate("saveAsUtf8"),
+            ];
+        }
+    }
+};
+
+export type { EditorHandle };
 export { EditorPage };

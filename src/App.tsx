@@ -6,7 +6,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import "./App.css";
-import { StyledTitle } from "./components/app/WindowTitle";
+import { WindowTitle } from "./components/app/WindowTitle";
 import { type EditorHandle, EditorPage } from "./components/editor/EditorPage";
 import { FeasibilityPage } from "./components/feasibility/FeasibilityPage";
 import { AboutPopup } from "./components/popups/AboutPopup";
@@ -25,55 +25,17 @@ import { appTitle } from "./utilities/app/AppInfo";
 import { useNotify } from "./utilities/app/Notify";
 import { useSettings } from "./utilities/app/Settings";
 
+/**
+ * The props for the {@link App} component.
+ */
 type AppProps = CommonProps;
-const osType = type();
-const mobile = osType === "ios" || osType === "android";
-
-/** The shortcuts that work everywhere in the window. Monaco handles those that need the focus in the editor. */
-const shortcuts: Record<string, MenuKeys | undefined> = {
-    "Ctrl+N": "newTabMenu",
-    "Ctrl+O": "openMenu",
-    "Ctrl+S": "saveMenu",
-    "Ctrl+Shift+S": "saveAsMenu",
-    "Ctrl+W": "closeTabMenu",
-    "Ctrl+Shift+T": "reopenTabMenu",
-    "Ctrl+TAB": "nextTabMenu",
-    "Ctrl+Shift+TAB": "previousTabMenu",
-    "Ctrl+F": "findMenu",
-    "Ctrl+H": "replaceMenu",
-    "Ctrl+Shift+F": "findInFilesMenu",
-    F3: "findNextMenu",
-    "Shift+F3": "findPreviousMenu",
-    "Ctrl+G": "goToLineMenu",
-    "Ctrl+1": "mark:1",
-    "Ctrl+2": "mark:2",
-    "Ctrl+3": "mark:3",
-    "Ctrl+4": "mark:4",
-    "Ctrl+5": "mark:5",
-};
 
 /**
  * Renders the main application component.
  *
  * @return {JSX.Element} The rendered application component.
  */
-/**
- * The name of a script's shortcut in the form of {@link shortcuts}, or `undefined` if it can't be used. A shortcut
- * needs Ctrl, or it must be a function key, so that it doesn't take a key that is typed.
- */
-const shortcutName = (shortcut: string | null) => {
-    const parts = shortcut?.split("+").map(part => part.trim().toUpperCase()) ?? [];
-    const key = parts.pop();
-    const control = parts.some(part => ["CTRL", "CONTROL", "CMD", "COMMAND"].includes(part));
-    const shift = parts.includes("SHIFT");
-    const known = parts.every(part => ["CTRL", "CONTROL", "CMD", "COMMAND", "SHIFT"].includes(part));
-    if (key === undefined || key === "" || !known || !(control || /^F\d{1,2}$/.test(key))) {
-        return undefined;
-    }
-    return `${control ? "Ctrl+" : ""}${shift ? "Shift+" : ""}${key}`;
-};
-
-const App = ({ className }: AppProps) => {
+let App = ({ className, id }: AppProps) => {
     const [aboutPopupVisible, setAboutPopupVisible] = React.useState(false);
     const [preferencesVisible, setPreferencesVisible] = React.useState(false);
     const [notificationContext, notification] = useNotify();
@@ -305,7 +267,8 @@ const App = ({ className }: AppProps) => {
             {notificationContext}
             {modalContext}
             {!mobile && (
-                <StyledTitle //
+                <WindowTitle //
+                    id="window-title"
                     title={appTitle}
                     closeViaEventAccept
                     onClose={onClose}
@@ -316,17 +279,22 @@ const App = ({ className }: AppProps) => {
                 />
             )}
             <AppMenuToolbar //
+                id="app-menu-toolbar"
                 mobile={mobile}
                 menuItems={menuItems}
                 onItemClick={onMenuItemClick}
                 darkMode={previewDarkMode ?? settings.dark_mode ?? false}
             />
             <div //
-                className={classNames(App.name, className)}
+                id={id}
+                className={classNames("App", className)}
             >
-                {testing === true && <FeasibilityPage darkMode={previewDarkMode ?? settings.dark_mode ?? false} />}
+                {testing === true && (
+                    <FeasibilityPage id="feasibility-page" darkMode={previewDarkMode ?? settings.dark_mode ?? false} />
+                )}
                 {testing === false && (
                     <EditorPage //
+                        id="editor-page"
                         ref={editor}
                         darkMode={previewDarkMode ?? settings.dark_mode ?? false}
                         settings={settings}
@@ -337,6 +305,7 @@ const App = ({ className }: AppProps) => {
                 )}
             </div>
             <AboutPopup //
+                id="about-popup"
                 visible={aboutPopupVisible}
                 onClose={aboutPopupClose}
                 textColor="white"
@@ -344,6 +313,7 @@ const App = ({ className }: AppProps) => {
             />
             {updateSettings && (
                 <PreferencesPopup //
+                    id="preferences-popup"
                     visible={preferencesVisible}
                     onClose={onPreferencesClose}
                     updateSettings={updateSettings}
@@ -359,6 +329,7 @@ const App = ({ className }: AppProps) => {
                 closable={false}
             >
                 <AppMenu //
+                    id="drawer-menu"
                     className="AppMenu"
                     mode="inline"
                     items={menuItems}
@@ -370,7 +341,7 @@ const App = ({ className }: AppProps) => {
     );
 };
 
-const SyledApp = styled(App)`
+App = styled(App)`
     height: 100%;
     width: 100%;
     display: contents;
@@ -379,4 +350,46 @@ const SyledApp = styled(App)`
     }
 `;
 
-export { SyledApp as App };
+const osType = type();
+const mobile = osType === "ios" || osType === "android";
+
+/** The shortcuts that work everywhere in the window. Monaco handles those that need the focus in the editor. */
+const shortcuts: Record<string, MenuKeys | undefined> = {
+    "Ctrl+N": "newTabMenu",
+    "Ctrl+O": "openMenu",
+    "Ctrl+S": "saveMenu",
+    "Ctrl+Shift+S": "saveAsMenu",
+    "Ctrl+W": "closeTabMenu",
+    "Ctrl+Shift+T": "reopenTabMenu",
+    "Ctrl+TAB": "nextTabMenu",
+    "Ctrl+Shift+TAB": "previousTabMenu",
+    "Ctrl+F": "findMenu",
+    "Ctrl+H": "replaceMenu",
+    "Ctrl+Shift+F": "findInFilesMenu",
+    F3: "findNextMenu",
+    "Shift+F3": "findPreviousMenu",
+    "Ctrl+G": "goToLineMenu",
+    "Ctrl+1": "mark:1",
+    "Ctrl+2": "mark:2",
+    "Ctrl+3": "mark:3",
+    "Ctrl+4": "mark:4",
+    "Ctrl+5": "mark:5",
+};
+
+/**
+ * The name of a script's shortcut in the form of {@link shortcuts}, or `undefined` if it can't be used. A shortcut
+ * needs Ctrl, or it must be a function key, so that it doesn't take a key that is typed.
+ */
+const shortcutName = (shortcut: string | null) => {
+    const parts = shortcut?.split("+").map(part => part.trim().toUpperCase()) ?? [];
+    const key = parts.pop();
+    const control = parts.some(part => ["CTRL", "CONTROL", "CMD", "COMMAND"].includes(part));
+    const shift = parts.includes("SHIFT");
+    const known = parts.every(part => ["CTRL", "CONTROL", "CMD", "COMMAND", "SHIFT"].includes(part));
+    if (key === undefined || key === "" || !known || !(control || /^F\d{1,2}$/.test(key))) {
+        return undefined;
+    }
+    return `${control ? "Ctrl+" : ""}${shift ? "Shift+" : ""}${key}`;
+};
+
+export { App };

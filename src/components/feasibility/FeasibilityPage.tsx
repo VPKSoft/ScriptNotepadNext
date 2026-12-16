@@ -9,29 +9,8 @@ import { type Measurement, runMeasurements } from "./Measurements";
 
 type FeasibilityPageProps = { darkMode: boolean } & CommonProps;
 
-const instructions = `Phase 0: test these by hand.
-
-1. Type with AltGr:      @ £ $ { [ ] } \\ | ~ €
-2. Type with dead keys:  ä ö å é è ê ñ ü ~ ^
-3. Copy, cut and paste inside the editor, and to and from another program
-4. Undo and redo:        Ctrl+Z, Ctrl+Y
-5. Scroll and select with the mouse
-
-Write here:
-
-`;
-
-const columns = [
-    { title: "Measurement", dataIndex: "name" },
-    {
-        title: "Result",
-        key: "result",
-        render: (_: unknown, row: Measurement) => `${row.value} ${row.unit}`,
-    },
-];
-
 /** A temporary page that tests whether Monaco and Tauri are fast enough together. Removed after phase 0. */
-const FeasibilityPageComponent = ({ className, darkMode }: FeasibilityPageProps) => {
+let FeasibilityPage = ({ className, id, darkMode }: FeasibilityPageProps) => {
     const container = React.useRef<HTMLDivElement>(null);
     const editor = React.useRef<monaco.editor.IStandaloneCodeEditor>(null);
     const started = React.useRef(false);
@@ -94,7 +73,7 @@ const FeasibilityPageComponent = ({ className, darkMode }: FeasibilityPageProps)
     }, [darkMode]);
 
     return (
-        <div className={classNames("FeasibilityPage", className)}>
+        <div id={id} className={classNames("FeasibilityPage", className)}>
             <div className="editor" ref={container} />
             <div className="results">
                 <Space>
@@ -109,7 +88,7 @@ const FeasibilityPageComponent = ({ className, darkMode }: FeasibilityPageProps)
     );
 };
 
-const FeasibilityPage = styled(FeasibilityPageComponent)`
+FeasibilityPage = styled(FeasibilityPage)`
     display: flex;
     flex: 1;
     min-height: 0;
@@ -123,5 +102,26 @@ const FeasibilityPage = styled(FeasibilityPageComponent)`
         padding: 8px;
     }
 `;
+
+const instructions = `Phase 0: test these by hand.
+
+1. Type with AltGr:      @ £ $ { [ ] } \\ | ~ €
+2. Type with dead keys:  ä ö å é è ê ñ ü ~ ^
+3. Copy, cut and paste inside the editor, and to and from another program
+4. Undo and redo:        Ctrl+Z, Ctrl+Y
+5. Scroll and select with the mouse
+
+Write here:
+
+`;
+
+const columns = [
+    { title: "Measurement", dataIndex: "name" },
+    {
+        title: "Result",
+        key: "result",
+        render: (_: unknown, row: Measurement) => `${row.value} ${row.unit}`,
+    },
+];
 
 export { FeasibilityPage };

@@ -54,7 +54,8 @@ type PreferencesPopupProps = {
  * @param param0 The component props: {@link PreferencesPopupProps}.
  * @returns A component.
  */
-const PreferencesPopupComponent = ({
+let PreferencesPopup = ({
+    id,
     className, //
     visible,
     settings,
@@ -122,7 +123,7 @@ const PreferencesPopupComponent = ({
             keyboard
             footer={null}
         >
-            <div className={classNames(PreferencesPopup.name, className)}>
+            <div id={id} className={classNames("PreferencesPopup", className)}>
                 <table>
                     <tbody>
                         <tr>
@@ -276,7 +277,7 @@ const PreferencesPopupComponent = ({
     );
 };
 
-const PreferencesPopup = styled(PreferencesPopupComponent)`
+PreferencesPopup = styled(PreferencesPopup)`
     display: flex;
     flex-direction: column;
     height: 100%;
