@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-16
+
 - C# files get completions, descriptions on hover, parameter help and underlined errors from Roslyn's language server, if it is installed: either with the C# extension of Visual Studio Code, or with `dotnet tool install --global roslyn-language-server --prerelease`. It starts when the first C# tab with a file is opened, and takes a few seconds to load the file. Tabs without a file get nothing. Not on Android and iOS.
 
 ## 0.8.1 - 2026-12-16
