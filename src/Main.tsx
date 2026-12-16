@@ -7,7 +7,7 @@ import { AntdThemeProvider } from "./context/AntdThemeContext";
 ReactDOM.createRoot(document.querySelector("#root") as HTMLElement).render(
     <React.StrictMode>
         <AntdThemeProvider>
-            <App />
+            <App id="app" />
         </AntdThemeProvider>
     </React.StrictMode>
 );

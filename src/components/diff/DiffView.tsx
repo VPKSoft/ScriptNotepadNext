@@ -9,13 +9,6 @@ import { monaco } from "../../utilities/app/Monaco";
 import type { Settings } from "../../utilities/app/Settings";
 import type { CommonProps } from "../Types";
 
-/** One of the texts that are compared. */
-export type DiffSide = {
-    title: string;
-    text: string;
-    language: string;
-};
-
 type DiffViewProps = {
     left: DiffSide;
     right: DiffSide;
@@ -24,7 +17,7 @@ type DiffViewProps = {
 } & CommonProps;
 
 /** Compares two texts with Monaco's diff editor. The texts are copies, so they can't be changed here. */
-const DiffViewComponent = ({ className, left, right, settings, onClose }: DiffViewProps) => {
+let DiffView = ({ className, id, left, right, settings, onClose }: DiffViewProps) => {
     const { translate } = useTranslate();
     const { token } = theme.useToken();
     const container = React.useRef<HTMLDivElement>(null);
@@ -123,6 +116,7 @@ const DiffViewComponent = ({ className, left, right, settings, onClose }: DiffVi
 
     return (
         <div
+            id={id}
             className={classNames("DiffView", className)}
             style={{ backgroundColor: token.colorBgContainer, color: token.colorText }}
         >
@@ -183,7 +177,7 @@ const DiffViewComponent = ({ className, left, right, settings, onClose }: DiffVi
     );
 };
 
-const DiffView = styled(DiffViewComponent)`
+DiffView = styled(DiffView)`
     position: absolute;
     inset: 0;
     display: flex;
@@ -220,4 +214,12 @@ const DiffView = styled(DiffViewComponent)`
     }
 `;
 
+/** One of the texts that are compared. */
+type DiffSide = {
+    title: string;
+    text: string;
+    language: string;
+};
+
+export type { DiffSide };
 export { DiffView };

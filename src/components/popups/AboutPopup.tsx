@@ -50,8 +50,9 @@ type AboutPopupProps = {
     beforeInstall: () => Promise<void>;
 } & CommonProps;
 
-const AboutPopup = ({
+let AboutPopup = ({
     className, //
+    id,
     visible,
     onClose,
     beforeInstall,
@@ -133,7 +134,7 @@ const AboutPopup = ({
             centered
         >
             {contextHolder}
-            <div className={classNames(AboutPopup.name, className)}>
+            <div id={id} className={classNames("AboutPopup", className)}>
                 <div className="Popup-versionText">{`${appName}, ${translate("copyright")} © ${copyrightYear} ${copyrightHolder}, v.${appVersion}`}</div>
                 <div className="Popup-licenseText">{translate("license")}</div>
                 <div className="Popup-licenseContent">
@@ -241,10 +242,7 @@ SOFTWARE."
     );
 };
 
-/** Formats a byte count as megabytes with one decimal. */
-const formatMegabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
-
-const StyledAboutPopup = styled(AboutPopup)`
+AboutPopup = styled(AboutPopup)`
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -321,4 +319,7 @@ const StyledAboutPopup = styled(AboutPopup)`
     }
 `;
 
-export { StyledAboutPopup as AboutPopup };
+/** Formats a byte count as megabytes with one decimal. */
+const formatMegabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
+
+export { AboutPopup };

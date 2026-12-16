@@ -44,8 +44,9 @@ type TooltipObjectButtonProps<T> = {
  * @param param0 The component props: {@link TooltipObjectButtonProps}.
  * @returns A component.
  */
-const TooltipObjectButtonPropsComponent = <T,>({
+let TooltipObjectButton = <T,>({
     className, //
+    id,
     icon,
     objectData,
     children,
@@ -59,7 +60,8 @@ const TooltipObjectButtonPropsComponent = <T,>({
     return (
         <Tooltip title={tooltipTitle}>
             <Button //
-                className={classNames(TooltipObjectButton.name, className)}
+                id={id}
+                className={classNames("TooltipObjectButton", className)}
                 onClick={onClickCallback}
                 icon={icon}
             >
@@ -69,7 +71,7 @@ const TooltipObjectButtonPropsComponent = <T,>({
     );
 };
 
-const TooltipObjectButton = styled(TooltipObjectButtonPropsComponent)`
+TooltipObjectButton = styled(TooltipObjectButton)`
     // Add style(s) here
 `;
 

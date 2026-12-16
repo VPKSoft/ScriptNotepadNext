@@ -8,13 +8,9 @@ import { useTranslate } from "../../localization/Localization";
 import type { CommonProps } from "../Types";
 import { fileKey, matchKey, type Search } from "./UseSearch";
 
-const HEIGHT = 240;
-
 type SearchResultsProps = { search: Search } & CommonProps;
 
-type Node = TreeDataNode & { file: FileResult; match?: ListedMatch; children?: Node[] };
-
-const SearchResultsComponent = ({ className, search }: SearchResultsProps) => {
+let SearchResults = ({ className, id, search }: SearchResultsProps) => {
     const { translate } = useTranslate();
     const { list, unchecked, setUnchecked } = search;
     const [collapsed, setCollapsed] = React.useState<ReadonlySet<React.Key>>(new Set());
@@ -84,7 +80,7 @@ const SearchResultsComponent = ({ className, search }: SearchResultsProps) => {
     };
 
     return (
-        <div className={classNames("SearchResults", className)}>
+        <div id={id} className={classNames("SearchResults", className)}>
             <div className="header">
                 {summary === undefined && <Spin size="small" />}
                 <span className="status">{status()}</span>
@@ -138,7 +134,7 @@ const SearchResultsComponent = ({ className, search }: SearchResultsProps) => {
     );
 };
 
-const SearchResults = styled(SearchResultsComponent)`
+SearchResults = styled(SearchResults)`
     border-top: 1px solid rgba(128, 128, 128, 0.4);
     .header {
         display: flex;
@@ -154,7 +150,7 @@ const SearchResults = styled(SearchResultsComponent)`
         cursor: help;
     }
     .ant-tree {
-        min-height: ${HEIGHT}px;
+        min-height: ${() => HEIGHT}px;
     }
     .match {
         font-family: Consolas, "Courier New", monospace;
@@ -179,5 +175,9 @@ const SearchResults = styled(SearchResultsComponent)`
         background-color: rgba(0, 160, 0, 0.25);
     }
 `;
+
+const HEIGHT = 240;
+
+type Node = TreeDataNode & { file: FileResult; match?: ListedMatch; children?: Node[] };
 
 export { SearchResults };

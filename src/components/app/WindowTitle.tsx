@@ -5,16 +5,6 @@ import { styled } from "styled-components";
 import { AppIcon } from "../../utilities/app/Images";
 import type { CommonProps } from "../Types";
 
-type TitleColorConfig = {
-    titleBackground: string;
-    textColor: string;
-    closeButtonColor: string;
-    minimizeButtonColor: string;
-    maximizeButtonColor: string;
-    iconBackground: string;
-    buttonHoverBackground: string;
-};
-
 /**
  * The props for the {@link WindowTitle} component.
  */
@@ -53,8 +43,9 @@ type WindowTitleProps = {
  * @param param0 The component props: {@link WindowTitleProps}.
  * @returns A component.
  */
-const WindowTitle = ({
+let WindowTitle = ({
     className, //
+    id,
     title,
     maximizeTitle = "Maximize",
     minimizeTitle = "Minimize",
@@ -100,31 +91,32 @@ const WindowTitle = ({
 
     return (
         <div //
-            className={classNames(WindowTitle.name, className)}
+            id={id}
+            className={classNames("WindowTitle", className)}
             onMouseDown={onUserInteraction}
             onMouseUp={onUserInteraction}
             onMouseMove={onUserInteraction}
             onKeyDown={onUserInteraction}
             onKeyUp={onUserInteraction}
         >
-            <div className="titlebar-icon" id="titlebar-close">
+            <div className="titlebar-icon" id={`${id}-icon`}>
                 <img src={AppIcon} alt="app icon" width={32} height={32} />
             </div>
             <div data-tauri-drag-region className="titlebar-title">
                 {displayTitle}
             </div>
             <div className="titlebar-buttonContainer">
-                <div className="titlebar-button" id="titlebar-minimize" onClick={minimizeClick} title={minimizeTitle}>
+                <div className="titlebar-button" id={`${id}-minimize`} onClick={minimizeClick} title={minimizeTitle}>
                     {windowMinimize(
                         darkMode ? colorConfigDark.minimizeButtonColor : colorConfigLight.minimizeButtonColor
                     )}
                 </div>
-                <div className="titlebar-button" id="titlebar-maximize" onClick={maximizeClick} title={maximizeTitle}>
+                <div className="titlebar-button" id={`${id}-maximize`} onClick={maximizeClick} title={maximizeTitle}>
                     {windowMaximize(
                         darkMode ? colorConfigDark.maximizeButtonColor : colorConfigLight.maximizeButtonColor
                     )}
                 </div>
-                <div className="titlebar-button" id="titlebar-close" onClick={closeClick} title={closeTitle}>
+                <div className="titlebar-button" id={`${id}-close`} onClick={closeClick} title={closeTitle}>
                     {window_close(darkMode ? colorConfigDark.closeButtonColor : colorConfigLight.closeButtonColor)}
                 </div>
             </div>
@@ -132,7 +124,7 @@ const WindowTitle = ({
     );
 };
 
-const StyledTitle = styled(WindowTitle)`
+WindowTitle = styled(WindowTitle)`
     height: 32px;
     background: ${p => (p.darkMode ? (p.colorConfigDark ?? titleColorConfigDark)?.titleBackground : (p.colorConfigLight ?? titleColorConfigLight)?.titleBackground)};
     color: ${p => (p.darkMode ? (p.colorConfigDark ?? titleColorConfigDark)?.textColor : (p.colorConfigLight ?? titleColorConfigLight)?.textColor)};
@@ -180,6 +172,16 @@ const StyledTitle = styled(WindowTitle)`
         fill: white;
     }
 `;
+
+type TitleColorConfig = {
+    titleBackground: string;
+    textColor: string;
+    closeButtonColor: string;
+    minimizeButtonColor: string;
+    maximizeButtonColor: string;
+    iconBackground: string;
+    buttonHoverBackground: string;
+};
 
 const titleColorConfigDark: TitleColorConfig = {
     titleBackground: "black",
@@ -238,4 +240,4 @@ const windowMinimize = (fill: string, stroke?: string) => {
 };
 
 export type { TitleColorConfig };
-export { StyledTitle, titleColorConfigDark, titleColorConfigLight };
+export { titleColorConfigDark, titleColorConfigLight, WindowTitle };

@@ -1,5 +1,5 @@
 import { ArrowDownOutlined, ArrowUpOutlined, CloseOutlined, FolderOpenOutlined } from "@ant-design/icons";
-import * as dialogs from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import { AutoComplete, Button, Checkbox, InputNumber, Select } from "antd";
 import classNames from "classnames";
 import * as React from "react";
@@ -11,24 +11,7 @@ import { isListScope, type Search, type SearchForm, type SearchScope, usesFolder
 
 type SearchPanelProps = { search: Search } & CommonProps;
 
-const modes: [SearchMode, LocalizationNames][] = [
-    ["normal", "modeNormal"],
-    ["extended", "modeExtended"],
-    ["wildcard", "modeWildcard"],
-    ["regex", "modeRegex"],
-];
-
-const scopes: [SearchScope, LocalizationNames][] = [
-    ["tab", "scopeTab"],
-    ["selection", "scopeSelection"],
-    ["tabs", "scopeTabs"],
-    ["folder", "scopeFolder"],
-    ["folderAndTabs", "scopeFolderAndTabs"],
-];
-
-const toOptions = (values: string[]) => values.map(value => ({ value }));
-
-const SearchPanelComponent = ({ className, search }: SearchPanelProps) => {
+let SearchPanel = ({ className, id, search }: SearchPanelProps) => {
     const { translate } = useTranslate();
     const { form, history, tabState, change, onError } = search;
     const listScope = isListScope(form.scope);
@@ -57,7 +40,7 @@ const SearchPanelComponent = ({ className, search }: SearchPanelProps) => {
 
     const chooseFolder = React.useCallback(async () => {
         try {
-            const folder = await dialogs.open({ directory: true, defaultPath: form.folder || undefined });
+            const folder = await open({ directory: true, defaultPath: form.folder || undefined });
             if (folder !== null) {
                 change({ folder });
             }
@@ -113,7 +96,7 @@ const SearchPanelComponent = ({ className, search }: SearchPanelProps) => {
     const listNeedsFolder = usesFolder(form.scope) && form.folder.trim() === "";
 
     return (
-        <search className={classNames("SearchPanel", className)} onKeyDown={onKeyDown}>
+        <search id={id} className={classNames("SearchPanel", className)} onKeyDown={onKeyDown}>
             <div className="row" ref={search.input}>
                 {text("text", "searchText", history.searches, onSearchKey)}
                 <Select
@@ -259,7 +242,7 @@ const SearchPanelComponent = ({ className, search }: SearchPanelProps) => {
     );
 };
 
-const SearchPanel = styled(SearchPanelComponent)`
+SearchPanel = styled(SearchPanel)`
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -291,5 +274,22 @@ const SearchPanel = styled(SearchPanelComponent)`
         color: #ff4d4f;
     }
 `;
+
+const modes: [SearchMode, LocalizationNames][] = [
+    ["normal", "modeNormal"],
+    ["extended", "modeExtended"],
+    ["wildcard", "modeWildcard"],
+    ["regex", "modeRegex"],
+];
+
+const scopes: [SearchScope, LocalizationNames][] = [
+    ["tab", "scopeTab"],
+    ["selection", "scopeSelection"],
+    ["tabs", "scopeTabs"],
+    ["folder", "scopeFolder"],
+    ["folderAndTabs", "scopeFolderAndTabs"],
+];
+
+const toOptions = (values: string[]) => values.map(value => ({ value }));
 
 export { SearchPanel };

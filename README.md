@@ -11,6 +11,10 @@ A cross-platform tabbed text editor that never asks to save
 - `npm run test-release` makes a release build without installers.
 - `npm run release` makes a release build with installers, in `target/release/bundle`.
 
+## Writing components
+
+The React components in `src/` all follow one layout, so that any file can be read the same way: imports, then the props type (`ComponentNameProps`), then the component declared with `let ComponentName = (...) => ...`, then `ComponentName = styled(ComponentName)` with its styles, then the other types and helpers, and finally `export { ComponentName };`. A component that isn't styled is declared with `const`. Exports are named, never default, and neither exports nor imports are renamed with `as`. Every component takes a required `id` (from `CommonProps`) and puts it on its root element. [AGENTS.md](AGENTS.md#react-components) has the details.
+
 ## Installers
 
 | System | Installers |

@@ -152,5 +152,5 @@ Shortcuts are in the `shortcuts` map of `App.tsx`; a script's own shortcut must 
 
 - Biome enforces PascalCase file names in `src/`, including hooks (`UseTauriUpdater.tsx`).
 - `tsconfig.json` uses the classic JSX runtime (`"jsx": "react"`), so every TSX file must import React.
-- Components are written as a plain component taking `className`, then wrapped with `styled(...)` and exported.
+- Component files follow the layout in [AGENTS.md](AGENTS.md#react-components): props type, `let` component, `Name = styled(Name)`, helpers, named exports last; no aliased imports or exports; every component gets a required `id`.
 - App name, copyright and URLs shown in the UI come from `src/utilities/app/AppInfo.ts`.
