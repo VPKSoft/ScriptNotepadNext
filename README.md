@@ -90,7 +90,7 @@ The program follows [semantic versioning](https://semver.org); see [CHANGELOG.md
 
 ## Releases and updates
 
-1. A pull request that changes the program updates the version too: in its branch, `npm run new-version -- patch` for fixes (`minor` for new features, `major` for breaking changes), check CHANGELOG.md and commit it with the change. Pull requests that change only documentation, tests or workflows keep the version.
+1. A pull request that changes what the program does for its users updates the version too: in its branch, `npm run new-version -- patch` for fixes (`minor` for new features, `major` for breaking changes), check CHANGELOG.md and commit it with the change. Pull requests that users wouldn't notice keep the version: documentation, tests, workflows, and code changes that leave the behaviour as it was, such as refactoring or formatting.
 2. Rebase and merge it. When a merged pull request changes the version, the "Tag a new version" workflow tags its last commit on `master` `v1.2.3` and starts the release workflow on the tag. (Pushing a tag `v1.2.3` yourself starts it too.)
 3. The release workflow builds and tests the installers on every system and makes a draft release with them and `latest.json`.
 4. Check the draft on GitHub and publish it. Only then do installed copies see the update.
