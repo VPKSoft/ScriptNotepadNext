@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-16
+
 - Scripts → Edit script opens a script in a tab, and so does Ctrl+click on a script in the Scripts menu.
 
 ## 0.9.0 - 2026-12-16
