@@ -2,6 +2,8 @@
 
 Status, 2026-12-15: phase 0 passed on Windows, macOS has been measured but not tried by hand, and drawing speed on Linux is an open question (section 11). Phases 1 to 5 are finished and tested on Windows (sections 12 to 16). Phase 6 has started (section 17).
 
+Update, 2026-12-16: version 0.8.0 rewrote the scripts and dropped the old C# snippets (section 17, "Scripts rewrite"). Sections 6 and 16 describe the first design and are kept as they were.
+
 ## 1. Summary
 
 | Area | Decision |
@@ -11,7 +13,7 @@ Status, 2026-12-15: phase 0 passed on Windows, macOS has been measured but not t
 | Frontend | TypeScript, React, Monaco Editor, antd |
 | Temporary contents | Plain files, one per tab, plus one small JSON manifest per session. No database |
 | Find and replace | One Rust search engine for open tabs and the file system |
-| Scripting | TypeScript/JavaScript built in, C# as an optional add-on, any other language through external commands |
+| Scripting | TypeScript/JavaScript built in, any other language through external commands, C# as a .NET file-based app (since 0.8.0; the C# add-on is gone) |
 | Plugins | Not in version 1. Scripts with a manifest cover the known need |
 | Old data | One-time import from the SQLite database |
 
@@ -190,6 +192,8 @@ Scripts are ordinary files in `scripts/`, so they can be versioned and edited an
 This makes a built-in Lua or Python interpreter unnecessary.
 
 ### 6.3 C#
+
+*Replaced in 0.8.0: the old snippets no longer run, and there is no C# host. See section 17, "Scripts rewrite".*
 
 Your existing snippets should run **unchanged**: the host keeps the two entry points `ManipulateText.Evaluate(string)` and `ManipulateLineLines.Evaluate(List<string>)`.
 
@@ -453,6 +457,8 @@ Not tested with real data: several sessions, contents kept in files instead of t
 
 ## 16. Phase 5 results
 
+*The C# host, the lines mode and the JSON files beside scripts described here were removed in 0.8.0. See section 17, "Scripts rewrite".*
+
 Scripts work on the selected text, or on all of the text of the tab, and Undo restores it in one step. A script that fails, is stopped or runs for 30 seconds leaves the text as it was. The result is also dropped if the text is changed while the script runs.
 
 ### Your C# snippets
@@ -585,3 +591,34 @@ The template already had the updater: Help → About looks for an update, downlo
 `scripts/test-updates.mjs` uses a local update server (`SCRIPTNOTEPAD_UPDATE_URL`, which accepts only addresses on this computer and can't change the key). It checks the notice at startup, About, that nothing is downloaded before the user asks, and that an update signed with another key is refused ("The signature was created with a different key than the one provided"). It also checks that the running version isn't offered and that the setting turns the check off. `tests/Release.test.ts` tests `latest.json` and the notes.
 
 Not tested: installing a correctly signed update and starting again. That needs the private key, so the first real releases test it: install one version, publish the next, and update from Help → About.
+
+### Scripts rewrite
+
+Version 0.8.0 (2026-12-16, [pull request 8](https://github.com/VPKSoft/ScriptNotepadNext/pull/8)) redesigned the scripts as if they were new, and dropped what existed only for the old ScriptNotepad. The C# host was the main reason: a second runtime to install, a protocol of its own, packaging and CI steps, and six error messages, all so that three snippets would run unchanged.
+
+Removed:
+
+- The C# host, `ManipulateText.Evaluate` and `ManipulateLineLines.Evaluate`, and the lines mode, which gave lines with their endings as Scintilla did.
+- Its packaging and tooling: `npm run build-csharp-host`, the host in the installers, its copy of the version, and its checks in the install test. The installers are 3 to 4 MB smaller: the NSIS setup went from 11.8 to 9.1 MB, each MSI from 14.4 to 10.8 MB, the .deb from 11.3 to 7.6 MB and the .dmg from 10.6 to 7.1 MB.
+- The JSON files beside scripts.
+- Importing the snippets. `scriptnotepad-import` now lists them as not imported; they stay in the old database.
+
+What a script gets now:
+
+| | Before | Since 0.8.0 |
+|---|---|---|
+| Line endings | Those of the file | Always `\n`, as in search; the tab's line ending separately (`input.eol`, `SCRIPTNOTEPAD_EOL`) |
+| Lines | `input.lines`, with their endings | Split `input.text` at `\n`; an array that is returned is joined with `\n` |
+| Several selections | Only the first | The script runs once for each, and one undo restores them all |
+| Name, shortcut, command | A JSON file beside the script | `@name`, `@shortcut` and `@command` comments at the start of the script |
+| C# | `.csx` in the C# host | `.cs` file-based apps run with `dotnet run`; needs the .NET 10 SDK, and the first run takes a few seconds to build |
+| Errors | Compile errors at their lines | The same, and .NET compile errors of command scripts and runtime errors of TypeScript scripts at their lines too (through the source map) |
+| Mobile | Every kind listed | Only TypeScript and JavaScript, because mobile systems can't run programs |
+
+A script that returns the whole text with other line endings no longer changes the line endings of the file, as the old "Simple line ending change script" did. The status bar does that.
+
+Users of 0.7.x lose their `.csx` scripts and the names and shortcuts of their JSON files.
+
+Tests: `cargo test -p notepad_scripts` reads headers in several comment styles, parses .NET errors, and runs a real C# script when the .NET 10 SDK is installed. `tests/SourceMap.test.ts` checks the mapping of error lines against the TypeScript compiler. `scripts/test-scripts.mjs` covers the `\n` text with a CRLF file, a header shortcut, two selections with one undo, returned arrays, the environment variables of command scripts, a compile error with "Show", unsaved changes in a script's tab, the line of a runtime error, stopping, and the Text menu. It passed on Windows with a release build. The mobile build hasn't been tried.
+
+This also settles decision 2 of section 10: the program no longer needs a .NET runtime of its own.
