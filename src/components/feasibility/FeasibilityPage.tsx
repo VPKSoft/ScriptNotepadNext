@@ -73,16 +73,32 @@ let FeasibilityPage = ({ className, id, darkMode }: FeasibilityPageProps) => {
     }, [darkMode]);
 
     return (
-        <div id={id} className={classNames("FeasibilityPage", className)}>
-            <div className="editor" ref={container} />
+        <div
+            id={id}
+            className={classNames("FeasibilityPage", className)}
+        >
+            <div
+                className="editor"
+                ref={container}
+            />
             <div className="results">
                 <Space>
-                    <Button type="primary" loading={running} onClick={run}>
+                    <Button
+                        type="primary"
+                        loading={running}
+                        onClick={run}
+                    >
                         Measure
                     </Button>
                     <Typography.Text code>{lastKey}</Typography.Text>
                 </Space>
-                <Table size="small" rowKey="name" columns={columns} dataSource={results} pagination={false} />
+                <Table
+                    size="small"
+                    rowKey="name"
+                    columns={columns}
+                    dataSource={results}
+                    pagination={false}
+                />
             </div>
         </div>
     );

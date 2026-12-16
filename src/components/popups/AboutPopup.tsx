@@ -134,7 +134,10 @@ let AboutPopup = ({
             centered
         >
             {contextHolder}
-            <div id={id} className={classNames("AboutPopup", className)}>
+            <div
+                id={id}
+                className={classNames("AboutPopup", className)}
+            >
                 <div className="Popup-versionText">{`${appName}, ${translate("copyright")} © ${copyrightYear} ${copyrightHolder}, v.${appVersion}`}</div>
                 <div className="Popup-licenseText">{translate("license")}</div>
                 <div className="Popup-licenseContent">
@@ -162,9 +165,17 @@ SOFTWARE."
                 `}
                 </div>
                 <div className="LogoImages">
-                    <img src={LogoImage} className="LogoImage" onClick={openAppUrl} />
+                    <img
+                        src={LogoImage}
+                        className="LogoImage"
+                        onClick={openAppUrl}
+                    />
 
-                    <img src={GithubLogo} className="LogoImage" onClick={openGitHubUrl} />
+                    <img
+                        src={GithubLogo}
+                        className="LogoImage"
+                        onClick={openGitHubUrl}
+                    />
                 </div>
                 <div
                     className="Popup-UpdateNotify" //
@@ -197,7 +208,10 @@ SOFTWARE."
                         >
                             {translate("updateButton")}
                         </Button>
-                        <Button className="Popup-UpdateNotify-button" onClick={manualDownloadClick}>
+                        <Button
+                            className="Popup-UpdateNotify-button"
+                            onClick={manualDownloadClick}
+                        >
                             {translate("manualDownload")}
                         </Button>
                     </div>
@@ -212,13 +226,20 @@ SOFTWARE."
                                         : `${formatMegabytes(progress.downloaded)} / ${formatMegabytes(progress.total)}`,
                             })}
                         </div>
-                        <Progress percent={percent ?? 0} status="active" showInfo={percent !== undefined} />
+                        <Progress
+                            percent={percent ?? 0}
+                            status="active"
+                            showInfo={percent !== undefined}
+                        />
                     </div>
                 )}
                 {progress.phase === "downloaded" && (
                     <div className="Popup-UpdateReady">
                         <div className="Popup-UpdateNotify-text">{translate("updateReadyToInstall")}</div>
-                        <Button type="primary" onClick={installClick}>
+                        <Button
+                            type="primary"
+                            onClick={installClick}
+                        >
                             {translate("installAndRestart")}
                         </Button>
                     </div>

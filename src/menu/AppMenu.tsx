@@ -46,7 +46,10 @@ let AppMenu = ({
     );
 
     return (
-        <div id={id} className={classNames("AppMenu", className)}>
+        <div
+            id={id}
+            className={classNames("AppMenu", className)}
+        >
             <Menu //
                 mode={mode}
                 items={items}

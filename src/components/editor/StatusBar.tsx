@@ -93,8 +93,14 @@ let StatusBar = ({ className, id, editor, tab, onLanguage, onFormat, onReopen }:
     }, [translate, hasFile, onReopen, onFormat]);
 
     return (
-        <div id={id} className={classNames("StatusBar", className)}>
-            <span className="path" title={tab?.path ?? undefined}>
+        <div
+            id={id}
+            className={classNames("StatusBar", className)}
+        >
+            <span
+                className="path"
+                title={tab?.path ?? undefined}
+            >
                 {tab?.path}
             </span>
             <span className="position">{position}</span>
@@ -120,8 +126,16 @@ let StatusBar = ({ className, id, editor, tab, onLanguage, onFormat, onReopen }:
                         options={eolOptions}
                         onChange={eol => onFormat({ eol })}
                     />
-                    <Dropdown menu={encodingMenu} trigger={["click"]}>
-                        <Button className="encoding" size="small" type="text" aria-label={translate("encoding")}>
+                    <Dropdown
+                        menu={encodingMenu}
+                        trigger={["click"]}
+                    >
+                        <Button
+                            className="encoding"
+                            size="small"
+                            type="text"
+                            aria-label={translate("encoding")}
+                        >
                             {encodingName(tab)}
                         </Button>
                     </Dropdown>

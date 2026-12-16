@@ -123,7 +123,10 @@ let PreferencesPopup = ({
             keyboard
             footer={null}
         >
-            <div id={id} className={classNames("PreferencesPopup", className)}>
+            <div
+                id={id}
+                className={classNames("PreferencesPopup", className)}
+            >
                 <table>
                     <tbody>
                         <tr>

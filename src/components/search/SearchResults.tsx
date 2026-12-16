@@ -80,12 +80,18 @@ let SearchResults = ({ className, id, search }: SearchResultsProps) => {
     };
 
     return (
-        <div id={id} className={classNames("SearchResults", className)}>
+        <div
+            id={id}
+            className={classNames("SearchResults", className)}
+        >
             <div className="header">
                 {summary === undefined && <Spin size="small" />}
                 <span className="status">{status()}</span>
                 {summary !== undefined && summary.errors.length > 0 && (
-                    <span className="errors" title={summary.errors.join("\n")}>
+                    <span
+                        className="errors"
+                        title={summary.errors.join("\n")}
+                    >
                         {translate("searchErrors", undefined, { count: summary.errors.length })}
                     </span>
                 )}

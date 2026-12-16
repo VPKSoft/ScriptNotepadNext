@@ -134,6 +134,7 @@
         "formatter": {
             "quoteStyle": "double",
             "arrowParentheses": "asNeeded",
+            "attributePosition": "multiline",
             "trailingCommas": "es5",
             "lineEnding": "lf"
         }

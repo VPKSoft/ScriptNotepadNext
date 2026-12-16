@@ -57,7 +57,10 @@ let AppToolbar = <T,>({
     );
 
     return (
-        <div id={id} className={classNames("AppToolbar", className)}>
+        <div
+            id={id}
+            className={classNames("AppToolbar", className)}
+        >
             {toolBarItems.map((item, index) =>
                 isToolBarSeparator(item) ? (
                     <span

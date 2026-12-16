@@ -99,24 +99,50 @@ let WindowTitle = ({
             onKeyDown={onUserInteraction}
             onKeyUp={onUserInteraction}
         >
-            <div className="titlebar-icon" id={`${id}-icon`}>
-                <img src={AppIcon} alt="app icon" width={32} height={32} />
+            <div
+                className="titlebar-icon"
+                id={`${id}-icon`}
+            >
+                <img
+                    src={AppIcon}
+                    alt="app icon"
+                    width={32}
+                    height={32}
+                />
             </div>
-            <div data-tauri-drag-region className="titlebar-title">
+            <div
+                data-tauri-drag-region
+                className="titlebar-title"
+            >
                 {displayTitle}
             </div>
             <div className="titlebar-buttonContainer">
-                <div className="titlebar-button" id={`${id}-minimize`} onClick={minimizeClick} title={minimizeTitle}>
+                <div
+                    className="titlebar-button"
+                    id={`${id}-minimize`}
+                    onClick={minimizeClick}
+                    title={minimizeTitle}
+                >
                     {windowMinimize(
                         darkMode ? colorConfigDark.minimizeButtonColor : colorConfigLight.minimizeButtonColor
                     )}
                 </div>
-                <div className="titlebar-button" id={`${id}-maximize`} onClick={maximizeClick} title={maximizeTitle}>
+                <div
+                    className="titlebar-button"
+                    id={`${id}-maximize`}
+                    onClick={maximizeClick}
+                    title={maximizeTitle}
+                >
                     {windowMaximize(
                         darkMode ? colorConfigDark.maximizeButtonColor : colorConfigLight.maximizeButtonColor
                     )}
                 </div>
-                <div className="titlebar-button" id={`${id}-close`} onClick={closeClick} title={closeTitle}>
+                <div
+                    className="titlebar-button"
+                    id={`${id}-close`}
+                    onClick={closeClick}
+                    title={closeTitle}
+                >
                     {window_close(darkMode ? colorConfigDark.closeButtonColor : colorConfigLight.closeButtonColor)}
                 </div>
             </div>
@@ -205,7 +231,12 @@ const titleColorConfigLight: TitleColorConfig = {
 
 const window_close = (fill: string, stroke?: string) => {
     return (
-        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 24 24"
+        >
             <path //
                 fill={fill}
                 stroke={stroke ?? fill}
@@ -217,7 +248,12 @@ const window_close = (fill: string, stroke?: string) => {
 
 const windowMaximize = (fill: string, stroke?: string) => {
     return (
-        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 24 24"
+        >
             <path //
                 fill={fill}
                 stroke={stroke ?? fill}
@@ -229,7 +265,12 @@ const windowMaximize = (fill: string, stroke?: string) => {
 
 const windowMinimize = (fill: string, stroke?: string) => {
     return (
-        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 24 24"
+        >
             <path //
                 fill={fill}
                 stroke={stroke ?? fill}
