@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+- Scripts → Edit script opens a script in a tab, and so does Ctrl+click on a script in the Scripts menu.
+
 ## 0.9.0 - 2026-12-16
 
 - C# files get completions, descriptions on hover, parameter help and underlined errors from Roslyn's language server, if it is installed: either with the C# extension of Visual Studio Code, or with `dotnet tool install --global roslyn-language-server --prerelease`. It starts when the first C# tab with a file is opened, and takes a few seconds to load the file. Tabs without a file get nothing. Not on Android and iOS.

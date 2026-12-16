@@ -334,6 +334,10 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                 void scripts.run(key.slice("script:".length));
                 return true;
             }
+            if (key.startsWith("editScript:")) {
+                workspace.current?.openFiles([key.slice("editScript:".length)]);
+                return true;
+            }
             if (key.startsWith("mark:")) {
                 const style = Number(key.slice("mark:".length)) as MarkStyle;
                 if (editor !== undefined && markOccurrences(editor, style) === undefined) {
