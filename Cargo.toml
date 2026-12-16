@@ -1,5 +1,5 @@
 [workspace]
-members = ["src-tauri", "crates/documents", "crates/import", "crates/scripts", "crates/search", "crates/storage"]
+members = ["src-tauri", "crates/documents", "crates/import", "crates/language_servers", "crates/scripts", "crates/search", "crates/storage"]
 resolver = "2"
 
 # The version of every part of the program. scripts/version.mjs keeps it the same as in package.json.

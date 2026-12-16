@@ -2528,6 +2528,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "notepad_language_servers"
+version = "0.8.1"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "notepad_scripts"
 version = "0.8.1"
 dependencies = [
@@ -3611,6 +3618,7 @@ version = "0.8.1"
 dependencies = [
  "dunce",
  "notepad_documents",
+ "notepad_language_servers",
  "notepad_scripts",
  "notepad_search",
  "notepad_storage",

@@ -8,6 +8,7 @@ mod closing;
 mod config;
 pub mod feasibility;
 mod files;
+mod language_servers;
 pub mod relaunch;
 mod scripts;
 mod search;
@@ -27,6 +28,7 @@ pub async fn run() {
             .manage(scripts::Scripts::default())
             .manage(files::PendingFiles::from_arguments())
             .manage(files::KnownChanges::default())
+            .manage(language_servers::LanguageServers::default())
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_os::init())
             .plugin(tauri_plugin_process::init())
@@ -73,6 +75,9 @@ pub async fn run() {
                 scripts::script_read,
                 scripts::script_cancel,
                 scripts::scripts_open_folder,
+                language_servers::language_server_start,
+                language_servers::language_server_send,
+                language_servers::language_server_stop,
                 search::search_tab,
                 search::search_list,
                 search::search_cancel,
@@ -116,6 +121,7 @@ pub async fn run() {
             .manage(scripts::Scripts::default())
             .manage(files::PendingFiles::from_arguments())
             .manage(files::KnownChanges::default())
+            .manage(language_servers::LanguageServers::default())
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_shell::init())
@@ -169,6 +175,9 @@ pub async fn run() {
                 scripts::script_read,
                 scripts::script_cancel,
                 scripts::scripts_open_folder,
+                language_servers::language_server_start,
+                language_servers::language_server_send,
+                language_servers::language_server_stop,
                 search::search_tab,
                 search::search_list,
                 search::search_cancel,

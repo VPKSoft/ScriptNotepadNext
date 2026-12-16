@@ -6,6 +6,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { backend, type TabInfo } from "../../editor/Backend";
+import { LanguageServers } from "../../editor/LanguageServers";
 import { languageOf } from "../../editor/Languages";
 import { clearMarks, MARK_STYLES, type MarkStyle, markOccurrences } from "../../editor/Marks";
 import { type Question, Workspace, type WorkspaceOptions, type WorkspaceState } from "../../editor/Workspace";
@@ -97,16 +98,22 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                 unusualLineTerminators: "off",
             });
             const current = () => options.current as WorkspaceOptions;
+            // The files of the tabs may change with any change of the workspace, e.g. when a tab is saved as a file.
+            let languageServers: LanguageServers | undefined;
             const newWorkspace = new Workspace(created, {
                 defaultSessionName: () => current().defaultSessionName(),
                 newTabTitle: number => current().newTabTitle(number),
-                onChange: newState => current().onChange(newState),
+                onChange: newState => {
+                    current().onChange(newState);
+                    languageServers?.update();
+                },
                 onError: error => current().onError(error),
                 onRecovery: recovery => current().onRecovery(recovery),
                 onMixedEol: tab => current().onMixedEol(tab),
                 confirm: question => current().confirm(question),
                 choosePath: tab => current().choosePath(tab),
             });
+            languageServers = new LanguageServers(model => newWorkspace.pathOf(model));
             workspace.current = newWorkspace;
             setEditor(created);
             void newWorkspace.open();
@@ -135,6 +142,7 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                 }
                 workspace.current = null;
                 setEditor(undefined);
+                languageServers?.dispose();
                 newWorkspace.dispose();
                 created.dispose();
             };
