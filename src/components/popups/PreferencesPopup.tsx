@@ -56,7 +56,7 @@ type PreferencesPopupProps = {
  */
 let PreferencesPopup = ({
     id,
-    className, //
+    className,
     visible,
     settings,
     toggleDarkMode,

@@ -48,14 +48,7 @@ type AppMenuToolbarProps = {
  * @param param0 The component props: {@link AppMenuToolbarProps}.
  * @returns A component.
  */
-let AppMenuToolbar = ({
-    className, //
-    id,
-    menuItems,
-    darkMode,
-    mobile,
-    onItemClick,
-}: AppMenuToolbarProps) => {
+let AppMenuToolbar = ({ className, id, menuItems, darkMode, mobile, onItemClick }: AppMenuToolbarProps) => {
     const { translate } = useTranslate();
 
     const onToolbarItemInternal = React.useCallback(

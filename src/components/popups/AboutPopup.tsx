@@ -50,13 +50,7 @@ type AboutPopupProps = {
     beforeInstall: () => Promise<void>;
 } & CommonProps;
 
-let AboutPopup = ({
-    className, //
-    id,
-    visible,
-    onClose,
-    beforeInstall,
-}: AboutPopupProps) => {
+let AboutPopup = ({ className, id, visible, onClose, beforeInstall }: AboutPopupProps) => {
     const { translate } = useTranslate();
     const [contextHolder, notification] = useNotify();
 

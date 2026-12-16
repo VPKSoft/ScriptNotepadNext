@@ -43,12 +43,7 @@ type AppToolbarProps<T> = {
  * @param param0 The component props {@link AppToolbarProps}.
  * @returns A component.
  */
-let AppToolbar = <T,>({
-    className, //
-    id,
-    toolBarItems,
-    onItemClick,
-}: AppToolbarProps<T>) => {
+let AppToolbar = <T,>({ className, id, toolBarItems, onItemClick }: AppToolbarProps<T>) => {
     const onClick = React.useCallback(
         (item: unknown) => {
             onItemClick(item as T);
