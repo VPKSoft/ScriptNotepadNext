@@ -4,6 +4,10 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-17
+
+- File → Go to tab (Ctrl+E) finds a tab by its name or file: type a part of it, choose with Up and Down, and press Enter to show the tab or Esc to close the popup.
+
 ## 0.10.0 - 2026-12-16
 
 - Scripts → Edit script opens a script in a tab, and so does Ctrl+click on a script in the Scripts menu.
