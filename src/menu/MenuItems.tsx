@@ -153,6 +153,12 @@ export const appMenuItems = (
                 extra: "Ctrl+Shift+Tab",
             },
             {
+                key: "goToTabMenu",
+                label: localize?.("goToTab") ?? "Go to tab…",
+                icon: <FontAwesomeIcon icon={faMagnifyingGlass as IconProp} />,
+                extra: "Ctrl+E",
+            },
+            {
                 type: "divider",
             },
             {
@@ -556,6 +562,7 @@ export type MenuKeys =
     | "findPreviousMenu"
     | "replaceMenu"
     | "goToLineMenu"
+    | "goToTabMenu"
     | "commentMenu"
     | "formatMenu"
     | "viewMenu"

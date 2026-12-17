@@ -163,5 +163,9 @@
     "lineRange": "Rivi 1–{{last}}",
     "updateAvailable": "Versio {{version}} on saatavilla.",
     "showUpdate": "Näytä",
-    "updateFailed": "Päivitys epäonnistui: {{error}}"
+    "updateFailed": "Päivitys epäonnistui: {{error}}",
+    "goToTab": "Siirry välilehdelle…",
+    "goToTabTitle": "Siirry välilehdelle",
+    "tabName": "Välilehden tai sen tiedoston nimi",
+    "noTabsFound": "Välilehtiä ei löytynyt"
 }

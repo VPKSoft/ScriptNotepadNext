@@ -163,5 +163,9 @@
     "lineRange": "Line 1–{{last}}",
     "updateAvailable": "Version {{version}} is available.",
     "showUpdate": "Show",
-    "updateFailed": "The update failed: {{error}}"
+    "updateFailed": "The update failed: {{error}}",
+    "goToTab": "Go to tab…",
+    "goToTabTitle": "Go to tab",
+    "tabName": "Name of the tab or its file",
+    "noTabsFound": "No tabs found"
 }
