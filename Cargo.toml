@@ -4,7 +4,7 @@ resolver = "2"
 
 # The version of every part of the program. scripts/version.mjs keeps it the same as in package.json.
 [workspace.package]
-version = "0.11.0"
+version = "0.11.1"
 
 [profile.release]
 codegen-units = 1

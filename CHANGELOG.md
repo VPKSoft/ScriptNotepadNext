@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.11.1 - 2026-12-17
+
 - Every TypeScript and JavaScript tab is a module of its own: a name declared in two tabs is no longer an error, and the completions no longer offer the names of other tabs.
 - `.tsx` and `.jsx` files are checked with JSX, and `.mts`, `.cts`, `.mjs` and `.cjs` files as the modules they are, instead of showing errors.
 
