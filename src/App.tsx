@@ -370,6 +370,7 @@ const shortcuts: Record<string, MenuKeys | undefined> = {
     "Ctrl+Shift+T": "reopenTabMenu",
     "Ctrl+TAB": "nextTabMenu",
     "Ctrl+Shift+TAB": "previousTabMenu",
+    "Ctrl+E": "goToTabMenu",
     "Ctrl+F": "findMenu",
     "Ctrl+H": "replaceMenu",
     "Ctrl+Shift+F": "findInFilesMenu",

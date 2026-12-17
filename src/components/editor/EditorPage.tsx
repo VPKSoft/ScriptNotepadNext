@@ -24,6 +24,7 @@ import { SearchResults } from "../search/SearchResults";
 import { useSearch } from "../search/UseSearch";
 import type { CommonProps } from "../Types";
 import { StatusBar } from "./StatusBar";
+import { TabSwitcher } from "./TabSwitcher";
 
 type EditorPageProps = {
     darkMode: boolean;
@@ -43,6 +44,7 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
     const [editor, setEditor] = React.useState<monaco.editor.IStandaloneCodeEditor>();
     const [state, setState] = React.useState<WorkspaceState>();
     const [dialog, setDialog] = React.useState<NameDialog>();
+    const [tabSwitcher, setTabSwitcher] = React.useState(false);
     const [comparison, setComparison] = React.useState<{ left: DiffSide; right: DiffSide }>();
     const [modal, modalContext] = Modal.useModal();
     const session = state?.session;
@@ -383,6 +385,7 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                 reopenTabMenu: () => void current?.reopenTab(),
                 nextTabMenu: () => void current?.activateNeighbor(1),
                 previousTabMenu: () => void current?.activateNeighbor(-1),
+                goToTabMenu: () => setTabSwitcher(true),
                 clearRecentMenu: () => void current?.clearRecent(),
                 newSessionMenu: () => setDialog({ kind: "newSession", name: "" }),
                 renameSessionMenu: () => setDialog({ kind: "renameSession", name: session?.name ?? "" }),
@@ -441,6 +444,11 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
         } else {
             void workspace.current?.closeTab(target as string);
         }
+    }, []);
+
+    const onTabSelect = React.useCallback((id: string) => {
+        setTabSwitcher(false);
+        void workspace.current?.activateTab(id);
     }, []);
 
     const onDialogOk = React.useCallback(() => {
@@ -689,6 +697,17 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                 onLanguage={language => void workspace.current?.setLanguage(language)}
                 onFormat={format => void workspace.current?.setFormat(format)}
                 onReopen={encoding => void workspace.current?.reloadFile(undefined, encoding)}
+            />
+            <TabSwitcher
+                id="tab-switcher"
+                open={tabSwitcher}
+                tabs={session?.tabs ?? []}
+                active={session?.active}
+                tabTitle={tabTitle}
+                onSelect={onTabSelect}
+                onClose={() => setTabSwitcher(false)}
+                // The editor gets the keys again.
+                afterClose={() => editor?.focus()}
             />
             <Modal
                 open={dialog !== undefined}
