@@ -44,9 +44,14 @@ const configure = () => {
             ...defaults.getCompilerOptions(),
             module: monaco.typescript.ModuleKind.CommonJS,
             target: monaco.typescript.ScriptTarget.ES2020,
-            // The worker treats a model without a file extension (all tab models) as JavaScript when allowJs is
-            // set, so it must stay off for TypeScript, or type annotations are reported as errors (8010).
+            // The worker treats a model without a file extension as JavaScript when allowJs is set, so it must stay
+            // off for TypeScript, or type annotations are reported as errors (8010).
             allowJs: defaults === monaco.typescript.javascriptDefaults,
+            // Every tab is a module of its own (ModuleDetectionKind.Force), or the tabs would share one global scope:
+            // a name declared in two tabs would be an error, and the completions would offer the other tabs' names.
+            moduleDetection: 3,
+            // .tsx and .jsx files are checked with JSX, which is kept as it is.
+            jsx: monaco.typescript.JsxEmit.Preserve,
             // The lines of runtime errors.
             sourceMap: true,
         });

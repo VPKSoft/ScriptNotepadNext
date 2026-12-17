@@ -4,6 +4,9 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+- Every TypeScript and JavaScript tab is a module of its own: a name declared in two tabs is no longer an error, and the completions no longer offer the names of other tabs.
+- `.tsx` and `.jsx` files are checked with JSX, and `.mts`, `.cts`, `.mjs` and `.cjs` files as the modules they are, instead of showing errors.
+
 ## 0.11.0 - 2026-12-17
 
 - File → Go to tab (Ctrl+E) finds a tab by its name or file: type a part of it, choose with Up and Down, and press Enter to show the tab or Esc to close the popup.

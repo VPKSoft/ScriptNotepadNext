@@ -20,7 +20,7 @@ Read [AGENTS.md](AGENTS.md): every change to `master` goes through a pull reques
 - `./run-ci-checks.ps1 -SkipInstall -NoBundle`: run the CI workflow steps locally. The workflows themselves only run on manual dispatch.
 - `npm test`: the TypeScript tests in `tests/` (Node's own test runner, so the tested files can't import Monaco or use extensionless imports) and `cargo test`.
 - `node scripts/test-storage.mjs`: tests the release build (run `npm run test-release` first) with a temporary data folder: kills it while typing, closes it, opens 100 tabs. Windows only.
-- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, `node scripts/test-marks.mjs` for marks, `node scripts/test-tabs.mjs` for finding a tab by its name, `node scripts/test-language-servers.mjs` for C# completions (skipped without Roslyn's language server), `node scripts/test-finnish.mjs` for the user interface in Finnish (the `browser` option of `start` sets the language of the system), and `node scripts/test-updates.mjs` for updates (a local server through `SCRIPTNOTEPAD_UPDATE_URL`, which only accepts addresses on this computer; the update is signed with a throwaway key, so it must be refused). All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
+- `node scripts/test-files.mjs`: the same for opening, saving and watching files, `node scripts/test-search.mjs` for searching and replacing, `node scripts/test-scripts.mjs` for scripts and the Text menu, `node scripts/test-diff.mjs` for comparing, `node scripts/test-marks.mjs` for marks, `node scripts/test-tabs.mjs` for finding a tab by its name, `node scripts/test-typescript.mjs` for TypeScript and JavaScript completions and errors, `node scripts/test-language-servers.mjs` for C# completions (skipped without Roslyn's language server), `node scripts/test-finnish.mjs` for the user interface in Finnish (the `browser` option of `start` sets the language of the system), and `node scripts/test-updates.mjs` for updates (a local server through `SCRIPTNOTEPAD_UPDATE_URL`, which only accepts addresses on this computer; the update is signed with a throwaway key, so it must be refused). All use `scripts/app-driver.mjs`; `app.choose(menus, item)` opens menus reliably.
 - `scriptnotepad-import`: see "Importing from the old ScriptNotepad" below.
 - `npm run version-check`: checks that every copy of the version is the same. `npm run new-version -- <major|minor|patch|premajor|preminor|prepatch|prerelease|1.2.3> [id]` changes it and moves the Unreleased part of `CHANGELOG.md` under it; it doesn't commit or tag.
 - Single Rust test: `cargo test -p script_notepad_next --lib relaunch::tests::watcher_arguments_are_read`.
@@ -77,6 +77,13 @@ C# tabs get completions, hovers, parameter help and errors from Roslyn's languag
 - A server knows a document by its file, so only tabs with a file are opened in it (`Workspace.pathOf`); without a project, Roslyn loads a `.cs` file as a .NET 10 file-based app, as the C# scripts are. Roslyn gives errors only when asked (`textDocument/diagnostic`), and asks for them to be asked again when it has loaded the project.
 - A server that isn't installed or fails to start isn't tried again until the program restarts. Failed requests are ignored: they only mean no help.
 - `scripts/test-language-servers.mjs` tests it in the application, if Roslyn's server is installed.
+
+### TypeScript and JavaScript
+
+TypeScript and JavaScript tabs get completions, hovers and errors from Monaco's own TypeScript worker (`src/utilities/app/Monaco.ts`), which also compiles the TypeScript scripts. Its compiler options are set once, in `configure` of `src/scripts/TypeScriptRunner.ts`, for both uses.
+
+- The worker reads a model by the extension of its name, so tab models of those languages are named with their file's extension, or `.ts` / `.js` (`modelExtension` in `src/editor/Languages.ts`). A tab whose extension changes gets a new model.
+- `moduleDetection` is forced, so that every tab is a module of its own; otherwise all tabs share one global scope. Scripts already run as CommonJS modules.
 
 ### Marks
 

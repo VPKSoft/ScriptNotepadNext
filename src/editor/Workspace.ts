@@ -10,7 +10,7 @@ import {
     type SessionView,
     type TabInfo,
 } from "./Backend";
-import { languageOf, PLAIN_TEXT } from "./Languages";
+import { languageOf, modelExtension, PLAIN_TEXT } from "./Languages";
 import { searchBackend, type TabReplacement } from "./SearchBackend";
 
 const SAVE_DELAY = 500;
@@ -38,16 +38,10 @@ export type ScriptTarget = {
 
 const MARKER_OWNER = "script";
 
-/**
- * The TypeScript worker tells TypeScript from JavaScript by the extension of the model's name, so the models of
- * those languages get one. The other languages get none, so that changing between them keeps the undo history.
- */
-const MODEL_EXTENSIONS: Readonly<Record<string, string>> = { typescript: ".ts", javascript: ".js" };
-const modelExtension = (language: string) => MODEL_EXTENSIONS[language] ?? "";
 /** Makes the names of the models unique, also when a tab gets a new model. */
 let modelCount = 0;
-const modelUri = (id: string, language: string) =>
-    monaco.Uri.from({ scheme: "inmemory", path: `/tab/${id}/${++modelCount}${modelExtension(language)}` });
+const modelUri = (id: string, extension: string) =>
+    monaco.Uri.from({ scheme: "inmemory", path: `/tab/${id}/${++modelCount}${extension}` });
 
 /** Whether two paths are the same file. Windows and macOS mostly ignore the case. */
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
@@ -209,7 +203,7 @@ export class Workspace {
     setLanguage(language: string) {
         return this.change(async tab => {
             const session = await backend.setLanguage(tab.id, language);
-            await this.changeLanguage(tab.id, language);
+            await this.changeLanguage(tab.id, language, tab.path ?? undefined);
             return session;
         });
     }
@@ -822,7 +816,7 @@ export class Workspace {
                     // The text may have changed while the file was being written. A revision that isn't known was
                     // saved before this tab was loaded.
                     loaded.fileVersion = loaded.versions.get(result.revision ?? 0) ?? loaded.firstVersion;
-                    await this.changeLanguage(tab.id, language);
+                    await this.changeLanguage(tab.id, language, path ?? tab.path ?? undefined);
                 }
                 this.conflicts.delete(tab.id);
                 this.keptDeleted.delete(tab.id);
@@ -962,20 +956,21 @@ export class Workspace {
 
     private async load(tab: TabInfo): Promise<LoadedTab> {
         const text = await backend.loadBuffer(tab.id);
-        return this.track(tab.id, text, tab.language, tab.modified);
+        return this.track(tab.id, text, tab.language, tab.modified, tab.path ?? undefined);
     }
 
     /**
-     * Changes the language of a loaded tab. A model's name can't change, so if the extension of the name must,
-     * the tab gets a new model with the same text. Its undo history is lost.
+     * Changes the language or the file of a loaded tab. A model's name can't change, so if the extension of the name
+     * must, the tab gets a new model with the same text. Its undo history is lost.
      */
-    private async changeLanguage(id: string, language: string) {
+    private async changeLanguage(id: string, language: string, path: string | undefined) {
         const loaded = this.loaded.get(id);
         if (loaded === undefined) {
             return;
         }
         const { model } = loaded;
-        if (modelExtension(model.getLanguageId()) === modelExtension(language)) {
+        // The extension of the model's name is what follows its number.
+        if (model.uri.path.replace(/^.*\/\d+/, "") === modelExtension(language, path)) {
             monaco.editor.setModelLanguage(model, language);
             return;
         }
@@ -989,7 +984,7 @@ export class Workspace {
         }
         loaded.dispose();
         this.loaded.delete(id);
-        const replacement = this.track(id, text, language, modified);
+        const replacement = this.track(id, text, language, modified, path);
         if (shown) {
             this.editor.setModel(replacement.model);
             if (state !== null) {
@@ -999,8 +994,8 @@ export class Workspace {
     }
 
     /** Makes a model for the text of a tab and saves its changes to the backend. */
-    private track(id: string, text: string, language: string, modified: boolean): LoadedTab {
-        const model = monaco.editor.createModel(text, language, modelUri(id, language));
+    private track(id: string, text: string, language: string, modified: boolean, path: string | undefined): LoadedTab {
+        const model = monaco.editor.createModel(text, language, modelUri(id, modelExtension(language, path)));
         const firstVersion = model.getAlternativeVersionId();
         const versions = new Map<number, number>();
 
