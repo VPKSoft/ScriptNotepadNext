@@ -1,11 +1,11 @@
-// Tests finding a tab by its name (File → Go to tab, Ctrl+E) with the real application. Windows only; see
+// Tests finding a tab by its name (File → Go to tab, Ctrl+E) and dragging tabs with the real application. Windows only; see
 // app-driver.mjs.
 // Usage: npm run test-release, then node scripts/test-tabs.mjs [folder for screenshots]
 
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { newFolder, runTests, start, waitFor } from "./app-driver.mjs";
+import { manifest, newFolder, runTests, start, waitFor } from "./app-driver.mjs";
 
 const CTRL = 2;
 const screenshots = process.argv[2];
@@ -31,6 +31,7 @@ const open = async names => {
             };
         })()`);
     return Object.assign(app, {
+        folder,
         state,
         /** Waits until the popup shows these titles with the one at `selected` chosen, the focus in the search box. */
         shows: (titles, selected) =>
@@ -101,4 +102,46 @@ const choose = async () => {
     await app.exited;
 };
 
-await runTests({ choose });
+const drag = async () => {
+    const names = ["alpha.txt", "bravo.md", "charlie.txt", "delta.txt"];
+    const app = await open(names);
+    const centre = index =>
+        app.evaluate(`(() => {
+            const box = document.querySelectorAll(".ant-tabs-nav-list .ant-tabs-tab")[${index}].getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        })()`);
+    const mouse = (type, { x, y }) =>
+        app.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1 });
+    /** Drags the tab at `from` in small steps onto the one at `to`. */
+    const dragTab = async (from, to) => {
+        const start = await centre(from);
+        const end = await centre(to);
+        await mouse("mouseMoved", start);
+        await mouse("mousePressed", start);
+        for (let step = 1; step <= 10; step++) {
+            await mouse("mouseMoved", { x: start.x + ((end.x - start.x) * step) / 10, y: start.y });
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        await mouse("mouseReleased", { x: end.x, y: start.y });
+    };
+    const order = async expected => {
+        await waitFor(expected.join(", "), async () => (await app.tabs()).join("|") === expected.join("|"));
+        await waitFor(`${expected.join(", ")} in the manifest`, () => {
+            const titles = manifest(app.folder).tabs.map(tab => tab.title);
+            return titles.join("|") === expected.join("|");
+        });
+    };
+
+    await dragTab(0, 2);
+    await order(["bravo.md", "charlie.txt", "alpha.txt", "delta.txt"]);
+    await dragTab(3, 0);
+    await order(["delta.txt", "bravo.md", "charlie.txt", "alpha.txt"]);
+    // A click still activates a tab.
+    await app.clickTab(2);
+    await waitFor("charlie.txt to be active", async () => (await app.activeTab()) === "charlie.txt");
+
+    app.close();
+    await app.exited;
+};
+
+await runTests({ choose, drag });

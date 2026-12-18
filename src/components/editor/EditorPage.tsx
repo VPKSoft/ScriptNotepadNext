@@ -1,7 +1,19 @@
+import {
+    closestCenter,
+    DndContext,
+    type DragEndEvent,
+    MouseSensor,
+    TouchSensor,
+    useSensor,
+    useSensors,
+} from "@dnd-kit/core";
+import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
+import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { Alert, Button, Dropdown, Input, type MenuProps, Modal, Select, Tabs } from "antd";
+import { Alert, Button, Dropdown, Input, type MenuProps, Modal, Select, Tabs, type TabsProps } from "antd";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
@@ -46,6 +58,8 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
     const [dialog, setDialog] = React.useState<NameDialog>();
     const [tabSwitcher, setTabSwitcher] = React.useState(false);
     const [comparison, setComparison] = React.useState<{ left: DiffSide; right: DiffSide }>();
+    /** The order of the tabs after a drag, shown until the backend has moved the tab. */
+    const [dragOrder, setDragOrder] = React.useState<string[]>();
     const [modal, modalContext] = Modal.useModal();
     const session = state?.session;
     const active = session?.tabs.find(tab => tab.id === session.active);
@@ -559,7 +573,7 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
 
     const tabs = React.useMemo(
         () =>
-            session?.tabs.map(tab => ({
+            orderTabs(session?.tabs ?? [], dragOrder).map(tab => ({
                 key: tab.id,
                 label: (
                     <Dropdown
@@ -577,7 +591,56 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                     </Dropdown>
                 ),
             })),
-        [session, tabMenu, tabTitle]
+        [session, dragOrder, tabMenu, tabTitle]
+    );
+
+    // A drag starts only after the mouse has moved a little, so that clicks still activate and close
+    // tabs, and on a touch screen only after a long press, so that the tab bar can still be scrolled.
+    const sensors = useSensors(
+        useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } })
+    );
+
+    const onDragEnd = React.useCallback(
+        ({ active, over }: DragEndEvent) => {
+            const keys = orderTabs(session?.tabs ?? [], dragOrder).map(tab => tab.id);
+            const from = keys.indexOf(String(active.id));
+            const to = over === null ? -1 : keys.indexOf(String(over.id));
+            if (from < 0 || to < 0 || from === to) {
+                return;
+            }
+            keys.splice(to, 0, ...keys.splice(from, 1));
+            setDragOrder(keys);
+            void workspace.current?.moveTabTo(String(active.id), to).finally(() => setDragOrder(undefined));
+        },
+        [session, dragOrder]
+    );
+
+    const renderTabBar = React.useCallback<NonNullable<TabsProps["renderTabBar"]>>(
+        (props, DefaultTabBar) => (
+            <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                modifiers={[restrictToHorizontalAxis]}
+                onDragEnd={onDragEnd}
+            >
+                <SortableContext
+                    items={tabs?.map(tab => tab.key) ?? []}
+                    strategy={horizontalListSortingStrategy}
+                >
+                    <DefaultTabBar {...props}>
+                        {(node: React.ReactElement) => (
+                            <DraggableTab
+                                key={node.key}
+                                id={String(node.key)}
+                                node={node}
+                            />
+                        )}
+                    </DefaultTabBar>
+                </SortableContext>
+            </DndContext>
+        ),
+        [sensors, onDragEnd, tabs]
     );
 
     const conflict = active && state?.conflicts.get(active.id);
@@ -594,6 +657,7 @@ let EditorPage = ({ id, className, darkMode, settings, notify, onRecentFiles, on
                 size="small"
                 activeKey={session?.active ?? undefined}
                 items={tabs}
+                renderTabBar={renderTabBar}
                 onChange={id => void workspace.current?.activateTab(id)}
                 onEdit={onEdit}
                 tabBarExtraContent={
@@ -786,6 +850,33 @@ EditorPage = styled(EditorPage)`
         margin-left: 8px;
     }
 `;
+
+/** A tab of the tab bar that can be dragged to another place; `id` is the key of the tab. */
+const DraggableTab = ({ id, node }: { id: string; node: React.ReactElement }) => {
+    const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+    const { style } = node.props as { style?: React.CSSProperties };
+    // Only the listeners: the attributes would replace the tab's own role and keyboard focus.
+    return React.cloneElement(node, {
+        ref: setNodeRef,
+        style: {
+            ...style,
+            transform: CSS.Translate.toString(transform),
+            transition,
+            zIndex: isDragging ? 1 : undefined,
+        },
+        ...listeners,
+    } as React.Attributes);
+};
+
+/** Gives the tabs in the order of `order`, if it has the same tabs. */
+const orderTabs = (tabs: TabInfo[], order: string[] | undefined) => {
+    if (order === undefined || order.length !== tabs.length) {
+        return tabs;
+    }
+    const byId = new Map(tabs.map(tab => [tab.id, tab]));
+    const ordered = order.map(id => byId.get(id)).filter(tab => tab !== undefined);
+    return ordered.length === tabs.length ? ordered : tabs;
+};
 
 const FILE_CHECK_INTERVAL = 3000;
 

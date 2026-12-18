@@ -199,6 +199,11 @@ export class Workspace {
         });
     }
 
+    /** Moves the tab to the given place, e.g. after it was dragged. */
+    moveTabTo(id: string, index: number) {
+        return this.change(() => backend.moveTab(id, Math.max(0, index)));
+    }
+
     /** Changes the language of the active tab. */
     setLanguage(language: string) {
         return this.change(async tab => {
