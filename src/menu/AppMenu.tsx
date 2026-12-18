@@ -52,6 +52,7 @@ let AppMenu = ({ items, className, id, mode = "horizontal", onItemClick }: AppMe
                 mode={mode}
                 items={items}
                 onClick={onClick}
+                builtinPlacements={placements}
             />
         </div>
     );
@@ -64,6 +65,23 @@ AppMenu = styled(AppMenu)`
     padding-bottom: 10px;
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
 `;
+
+/**
+ * antd's placements of the submenus, but a popup that would go past the bottom of the window is also moved up (`shiftY`).
+ * antd only flips it, so a long submenu such as Recent files made the whole window scroll. The CSS of App.css limits
+ * its height to the window, so it scrolls by itself.
+ */
+const overflow = { adjustX: 1, adjustY: 1, shiftY: true };
+const placements = {
+    topLeft: { points: ["bl", "tl"], overflow },
+    topRight: { points: ["br", "tr"], overflow },
+    bottomLeft: { points: ["tl", "bl"], overflow },
+    bottomRight: { points: ["tr", "br"], overflow },
+    leftTop: { points: ["tr", "tl"], overflow },
+    leftBottom: { points: ["br", "bl"], overflow },
+    rightTop: { points: ["tl", "tr"], overflow },
+    rightBottom: { points: ["bl", "br"], overflow },
+};
 
 type MenuItems = ItemType[];
 type MenuMode = MenuProps["mode"];

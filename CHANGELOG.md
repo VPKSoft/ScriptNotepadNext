@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+- A submenu that is higher than the window, such as a long list of recent files, scrolls by itself and stays inside the window, instead of making the whole window scroll.
+
 ## 0.12.0 - 2026-12-18
 
 - Tabs can be dragged to another place in the tab bar. On a touch screen, press a tab for a moment before dragging it.
