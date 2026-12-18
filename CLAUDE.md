@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Tauri v2 app (desktop and mobile): React 19 + Vite + TypeScript + antd 6 + styled-components + i18next frontend in `src/`, Rust/Tokio backend in `src-tauri/`.
 
-Read [AGENTS.md](AGENTS.md): every change to `master` goes through a pull request, merged only with "Rebase and merge".
+The rules for pull requests and component files are in AGENTS.md, which is loaded here, and they are required:
+
+@AGENTS.md
+
+In short: every change to `master` goes through a pull request, merged only with "Rebase and merge", and a pull request that changes what users see also adds it to `CHANGELOG.md` and runs `npm run new-version` in the same pull request.
 
 ## Commands
 
@@ -114,7 +118,7 @@ The program has one [semantic version](https://semver.org), written by hand only
 - `package.json` has it. `tauri.conf.json` reads it from there (`"version": "../package.json"`), the Rust crates inherit `[workspace.package] version` from `Cargo.toml`, and the script copies it to `package-lock.json` and `Cargo.lock`.
 - The MSI installer accepts only numbers, at most 255.255.65535, so a pre-release also sets `bundle.windows.wix.version` to its numbers. An MSI pre-release can't be upgraded to the release with the same numbers; NSIS can.
 - A tag is `v` and the version, e.g. `v1.0.0-rc.1`. The release workflow checks it.
-- Add user-visible changes under "Unreleased" in `CHANGELOG.md`.
+- A user-visible change goes under "Unreleased" in `CHANGELOG.md`, and the same pull request then runs `npm run new-version -- <patch|minor|major>`, which moves it under the new version. Don't leave it under "Unreleased" for a later release. AGENTS.md says which changes count.
 
 ### Settings
 
