@@ -40,6 +40,15 @@ TODO: Make dynamic!
 }
 
 /*
+ * A submenu (e.g. Recent files) can be higher than the window. Its popup is on the body,
+ * so it would make the whole window scroll; it scrolls by itself instead, and AppMenu's placements move it inside the window.
+ */
+.ant-menu-submenu-popup > .ant-menu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+/*
  * antd 6.7 gives a menu item with an icon and a shortcut the width
  * calc(100% - calc(var(--ant-menu-icon-size) + var(--ant-menu-icon-margin-inline-end))),
  * and WebView2 then doesn't draw the item's text at all. A plain calc() works. 28px is the icon and its margin.
