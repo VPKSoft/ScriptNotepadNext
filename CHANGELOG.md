@@ -4,6 +4,8 @@ The program follows [semantic versioning](https://semver.org): a new major versi
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-18
+
 - A submenu that is higher than the window, such as a long list of recent files, scrolls by itself and stays inside the window, instead of making the whole window scroll.
 
 ## 0.12.0 - 2026-12-18
